@@ -342,6 +342,13 @@ object SafeDialogs {
         val chkReady = view.findViewById<CheckBox>(R.id.chkReadyMode)
         val btnSave = view.findViewById<Button>(R.id.btnSaveBatteryRecord)
         val txtHistory = view.findViewById<TextView>(R.id.txtBatteryHistory)
+        val btnToggleManual = view.findViewById<Button>(R.id.btnToggleManualBattery)
+        val manualForm = view.findViewById<View>(R.id.layoutManualBatteryForm)
+        btnToggleManual.setOnClickListener {
+            val show = manualForm.visibility != View.VISIBLE
+            manualForm.visibility = if (show) View.VISIBLE else View.GONE
+            btnToggleManual.text = if (show) "ซ่อนช่องกรอกค่าเอง ▴" else "กรอก / แก้ไขค่าด้วยตัวเอง ▾"
+        }
 
         fun renderCells(cells: List<Double>, isSample: Boolean) {
             matrixView.setCells(cells) { cellNum, voltage, diffMv, status ->
@@ -433,9 +440,23 @@ object SafeDialogs {
                             if (snap.connected) {
                                 snap.aux12vVoltage?.let { edt12v.setText(String.format(Locale.US, "%.2f", it)) }
                                 snap.bcuLatencyMs?.let { edtBcu.setText(it.toString()) }
+                                prefs.addBatteryHealthRecord(
+                                    BatteryHealthRecord(
+                                        timestampMs = System.currentTimeMillis(),
+                                        aux12vVoltage = snap.aux12vVoltage,
+                                        isReadyOrCharging = chkReady.isChecked,
+                                        hvSohPercent = null,
+                                        hvDeltaMv = null,
+                                        hvTempC = null,
+                                        bcuLatencyMs = snap.bcuLatencyMs,
+                                        notes = "ELM327 ${snap.deviceName}"
+                                    )
+                                )
+                                refreshHistory()
+                                onSummaryUpdated()
                                 Toast.makeText(
                                     context,
-                                    "อ่านสำเร็จ: 12V=${snap.aux12vVoltage ?: "--"}V | latency=${snap.bcuLatencyMs ?: "--"}ms",
+                                    "อ่านและบันทึกแล้ว: 12V=${snap.aux12vVoltage ?: "--"}V | latency=${snap.bcuLatencyMs ?: "--"}ms",
                                     Toast.LENGTH_LONG
                                 ).show()
                             } else {
@@ -610,7 +631,7 @@ object SafeDialogs {
             textSize = 12f
         }
         val edtBaseUrl = EditText(context).apply {
-            hint = "Endpoint URL (เช่น https://generativelanguage.googleapis.com)"
+            hint = "Endpoint URL (คั่นหลายตัวด้วย , เพื่อทำ fallback)"
             setText(prefs.apiBaseUrl)
             isSingleLine = true
         }
@@ -618,6 +639,34 @@ object SafeDialogs {
             hint = "Model (ไม่บังคับ)"
             setText(prefs.apiModel)
             isSingleLine = true
+        }
+        val modelPresets = arrayOf(
+            "google/gemini-2.5-flash-lite (OpenRouter · เร็ว/ประหยัด)",
+            "meta-llama/llama-3.3-70b-instruct:free (OpenRouter · ฟรี)",
+            "qwen/qwen-2.5-72b-instruct:free (OpenRouter · ฟรี/ไทยดี)",
+            "mistralai/mistral-small-3.1-24b-instruct:free (OpenRouter · ฟรี)",
+            "gemini-2.5-flash-lite (Google Direct · ฟรี)",
+            "gemini-2.5-flash (Google Direct · แม่นสุด)"
+        )
+        val modelIds = arrayOf(
+            "google/gemini-2.5-flash-lite",
+            "meta-llama/llama-3.3-70b-instruct:free",
+            "qwen/qwen-2.5-72b-instruct:free",
+            "mistralai/mistral-small-3.1-24b-instruct:free",
+            "gemini-2.5-flash-lite",
+            "gemini-2.5-flash"
+        )
+        val btnPickModel = Button(context).apply {
+            text = "เลือกโมเดลแนะนำ (OpenRouter / Gemini)"
+            setOnClickListener {
+                AlertDialog.Builder(context, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+                    .setTitle("เลือกโมเดลหลัก")
+                    .setItems(modelPresets) { _, which ->
+                        edtModel.setText(modelIds[which])
+                    }
+                    .setNegativeButton("ปิด", null)
+                    .show()
+            }
         }
         val edtKey = EditText(context).apply {
             hint = "วาง API Key ใหม่ (เว้นว่างถ้าไม่ต้องการเปลี่ยน)"
@@ -638,6 +687,7 @@ object SafeDialogs {
         container.addView(info)
         container.addView(edtBaseUrl)
         container.addView(edtModel)
+        container.addView(btnPickModel)
         container.addView(edtKey)
         container.addView(chkWake)
         container.addView(edtWakePhrase)
@@ -667,31 +717,156 @@ object SafeDialogs {
     }
 
     fun showMaintenanceDialog(context: Context, prefs: SafeLauncherPrefs) {
-        val now = System.currentTimeMillis()
-        val items = MaintenanceEvaluator.DEFAULT_ITEMS.map {
-            it.copy(lastDoneMs = prefs.getMaintenanceLastDone(it.id))
-        }
-        val labels = items.map { item ->
-            val daysLeft = MaintenanceEvaluator.daysRemaining(item, now)
-            val icon = when (MaintenanceEvaluator.evaluateStatus(daysLeft)) {
-                HealthStatus.NORMAL -> "🟢"
-                HealthStatus.WATCH -> "🟡"
-                HealthStatus.LOW -> "🔴"
-                HealthStatus.UNKNOWN -> "⚪"
-            }
-            val dueText = if (daysLeft == null) "ยังไม่เคยบันทึก" else if (daysLeft <= 0) "เกินกำหนด ${-daysLeft} วัน" else "อีก $daysLeft วัน"
-            "$icon ${item.title} — $dueText"
-        }.toTypedArray()
+        val view = LayoutInflater.from(context).inflate(R.layout.dialog_maintenance, null)
+        val remindersBox = view.findViewById<android.widget.LinearLayout>(R.id.maintRemindersContainer)
+        val dialog = AlertDialog.Builder(context)
+            .setView(view)
+            .create()
+        dialog.window?.setBackgroundDrawableResource(android.R.color.transparent)
 
-        AlertDialog.Builder(context, android.R.style.Theme_DeviceDefault_Dialog_Alert)
-            .setTitle("ดูแลรถ & LFP Balance (แตะเพื่อบันทึกทำแล้ววันนี้)")
-            .setItems(labels) { _, which ->
-                val picked = items[which]
-                prefs.markMaintenanceDoneNow(picked.id)
-                CrashLogger.info(context, "Maintenance logged: ${picked.id}")
-                Toast.makeText(context, "บันทึกแล้ว: ${picked.title} (วันนี้)", Toast.LENGTH_SHORT).show()
+        fun renderReminders() {
+            remindersBox.removeAllViews()
+            val now = System.currentTimeMillis()
+            val d = context.resources.displayMetrics.density
+            MaintenanceEvaluator.DEFAULT_ITEMS.forEach { base ->
+                val item = base.copy(lastDoneMs = prefs.getMaintenanceLastDone(base.id))
+                val daysLeft = MaintenanceEvaluator.daysRemaining(item, now)
+                val icon = when (MaintenanceEvaluator.evaluateStatus(daysLeft)) {
+                    HealthStatus.NORMAL -> "🟢"
+                    HealthStatus.WATCH -> "🟡"
+                    HealthStatus.LOW -> "🔴"
+                    HealthStatus.UNKNOWN -> "⚪"
+                }
+                val dueText = when {
+                    daysLeft == null -> "ยังไม่เคยบันทึก"
+                    daysLeft <= 0 -> "เกินกำหนด ${-daysLeft} วัน"
+                    else -> "อีก $daysLeft วัน"
+                }
+                val row = TextView(context).apply {
+                    text = "$icon ${item.title} — $dueText"
+                    setTextColor(android.graphics.Color.parseColor("#E6EDF3"))
+                    textSize = 13f
+                    setBackgroundResource(R.drawable.bg_tile_slate)
+                    setPadding((12 * d).toInt(), (9 * d).toInt(), (12 * d).toInt(), (9 * d).toInt())
+                    layoutParams = android.widget.LinearLayout.LayoutParams(
+                        android.widget.LinearLayout.LayoutParams.MATCH_PARENT,
+                        android.widget.LinearLayout.LayoutParams.WRAP_CONTENT
+                    ).apply { bottomMargin = (6 * d).toInt() }
+                    setOnClickListener {
+                        prefs.markMaintenanceDoneNow(item.id)
+                        CrashLogger.info(context, "Maintenance logged: ${item.id}")
+                        Toast.makeText(context, "บันทึกแล้ว: ${item.title} (วันนี้)", Toast.LENGTH_SHORT).show()
+                        renderReminders()
+                    }
+                }
+                remindersBox.addView(row)
             }
-            .setPositiveButton("ปิด", null)
-            .show()
+        }
+        renderReminders()
+
+        val checklist = listOf(
+            view.findViewById<CheckBox>(R.id.chkSusp) to "ตรวจช่วงล่าง",
+            view.findViewById<CheckBox>(R.id.chkBrake) to "ตรวจผ้าเบรก+คาลิปเปอร์",
+            view.findViewById<CheckBox>(R.id.chkTire) to "เปลี่ยน/สลับยาง",
+            view.findViewById<CheckBox>(R.id.chkWiper) to "ใบปัดน้ำฝน",
+            view.findViewById<CheckBox>(R.id.chkAcCheck) to "ตรวจแอร์/กรองแอร์",
+            view.findViewById<CheckBox>(R.id.chkCondenser) to "ล้างแผงคอนเดนเซอร์",
+            view.findViewById<CheckBox>(R.id.chkEvap) to "ล้างตู้แอร์+ท่อน้ำทิ้ง",
+            view.findViewById<CheckBox>(R.id.chk12vCheck) to "ตรวจแบต 12V",
+            view.findViewById<CheckBox>(R.id.chk12vReplace) to "เปลี่ยนแบต 12V",
+            view.findViewById<CheckBox>(R.id.chkChargePort) to "ทำความสะอาดพอร์ตชาร์จ",
+            view.findViewById<CheckBox>(R.id.chkHvUnderbody) to "ตรวจใต้ท้องแบต+สาย HV",
+            view.findViewById<CheckBox>(R.id.chkLfpBalance) to "ชาร์จเต็ม 100% (LFP Balance)"
+        )
+
+        val edtCustom = view.findViewById<EditText>(R.id.edtMaintCustomItem)
+        val edtPart = view.findViewById<EditText>(R.id.edtMaintPartCost)
+        val edtLabor = view.findViewById<EditText>(R.id.edtMaintLaborCost)
+        val edtShop = view.findViewById<EditText>(R.id.edtMaintShop)
+        val edtNote = view.findViewById<EditText>(R.id.edtMaintNote)
+        val txtTotal = view.findViewById<TextView>(R.id.txtMaintTotalCost)
+        val txtHistory = view.findViewById<TextView>(R.id.txtMaintHistory)
+
+        fun updateTotal() {
+            val total = (edtPart.text.toString().toDoubleOrNull() ?: 0.0) +
+                (edtLabor.text.toString().toDoubleOrNull() ?: 0.0)
+            txtTotal.text = String.format(Locale.US, "รวม %,.0f ฿", total)
+        }
+        val costWatcher = object : android.text.TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
+            override fun afterTextChanged(s: android.text.Editable?) { updateTotal() }
+        }
+        edtPart.addTextChangedListener(costWatcher)
+        edtLabor.addTextChangedListener(costWatcher)
+
+        val chips = listOf(
+            R.id.chipHeadlight to "ไฟหน้า",
+            R.id.chipBulb to "หลอดไฟ",
+            R.id.chipShock to "โช้คอัพ",
+            R.id.chipBallJoint to "ลูกหมาก",
+            R.id.chipPad to "ผ้าเบรก"
+        )
+        chips.forEach { (id, label) ->
+            view.findViewById<View>(id).setOnClickListener {
+                edtCustom.setText(label)
+                edtCustom.setSelection(label.length)
+            }
+        }
+
+        fun renderHistory() {
+            val logs = prefs.getMaintenanceLogs()
+            if (logs.isEmpty()) {
+                txtHistory.text = "ยังไม่มีประวัติการซ่อม/ดูแลรถ"
+                return
+            }
+            txtHistory.text = logs.take(6).joinToString("\n") { e ->
+                val d = shortDate.format(Date(e.timestampMs))
+                val costStr = if (e.totalBaht > 0) String.format(Locale.US, " • %,.0f ฿", e.totalBaht) else ""
+                val shopStr = if (e.shopOrDiy.isNotBlank()) " (${e.shopOrDiy})" else ""
+                "• [$d] ${e.summary}$costStr$shopStr"
+            }
+        }
+        renderHistory()
+
+        view.findViewById<View>(R.id.btnSaveMaintLog).setOnClickListener {
+            val picked = checklist.filter { it.first.isChecked }.map { it.second }.toMutableList()
+            val custom = edtCustom.text.toString().trim()
+            if (custom.isNotEmpty()) picked.add(custom)
+            val total = (edtPart.text.toString().toDoubleOrNull() ?: 0.0) +
+                (edtLabor.text.toString().toDoubleOrNull() ?: 0.0)
+            if (picked.isEmpty() && total <= 0.0) {
+                Toast.makeText(context, "ติ๊กอย่างน้อย 1 รายการ หรือกรอกรายการ/ราคา", Toast.LENGTH_SHORT).show()
+                return@setOnClickListener
+            }
+            prefs.addMaintenanceLog(
+                SafeLauncherPrefs.MaintenanceLogEntry(
+                    timestampMs = System.currentTimeMillis(),
+                    summary = picked.ifEmpty { listOf("ค่าใช้จ่ายดูแลรถ") }.joinToString(", "),
+                    totalBaht = total,
+                    shopOrDiy = edtShop.text.toString().trim(),
+                    note = edtNote.text.toString().trim()
+                )
+            )
+            if (view.findViewById<CheckBox>(R.id.chkLfpBalance).isChecked) {
+                prefs.markMaintenanceDoneNow("lfp_balance")
+                renderReminders()
+            }
+            checklist.forEach { it.first.isChecked = false }
+            edtCustom.text.clear()
+            edtPart.text.clear()
+            edtLabor.text.clear()
+            edtShop.text.clear()
+            edtNote.text.clear()
+            updateTotal()
+            renderHistory()
+            Toast.makeText(context, "บันทึกประวัติซ่อมบำรุงแล้ว", Toast.LENGTH_SHORT).show()
+        }
+
+        view.findViewById<View>(R.id.btnCloseMaintDialog).setOnClickListener {
+            dialog.dismiss()
+        }
+
+        dialog.show()
     }
 }

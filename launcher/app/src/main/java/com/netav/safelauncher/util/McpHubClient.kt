@@ -23,54 +23,142 @@ object McpHubClient {
         prompt: String,
         onResult: (ok: Boolean, message: String) -> Unit
     ) {
-        val cleanUrl = baseUrl.trim()
-        if (cleanUrl.isEmpty() || !cleanUrl.startsWith("http")) {
+        val urls = baseUrl.split(",", ";", "\n")
+            .map { it.trim() }
+            .filter { it.startsWith("http") }
+            .distinct()
+        if (urls.isEmpty()) {
             onResult(false, "ยังไม่ได้ตั้งค่า Endpoint URL (LOG → ตั้งค่า API Key)")
             return
         }
         executor.execute {
-            var conn: HttpURLConnection? = null
-            try {
-                val url = URL(cleanUrl)
-                conn = (url.openConnection() as HttpURLConnection).apply {
-                    requestMethod = "POST"
-                    connectTimeout = 8000
-                    readTimeout = 12000
-                    doOutput = true
-                    setRequestProperty("Content-Type", "application/json; charset=UTF-8")
-                    if (apiKey.isNotBlank()) {
-                        setRequestProperty("Authorization", "Bearer $apiKey")
+            val errors = mutableListOf<String>()
+            for ((index, cleanUrl) in urls.withIndex()) {
+                var conn: HttpURLConnection? = null
+                try {
+                    val url = URL(cleanUrl)
+                    conn = (url.openConnection() as HttpURLConnection).apply {
+                        requestMethod = "POST"
+                        connectTimeout = 6000
+                        readTimeout = 12000
+                        doOutput = true
+                        setRequestProperty("Content-Type", "application/json; charset=UTF-8")
+                        if (apiKey.isNotBlank()) {
+                            setRequestProperty("Authorization", "Bearer $apiKey")
+                        }
                     }
-                }
-                val body = JSONObject().apply {
-                    put("prompt", prompt)
-                    if (model.isNotBlank()) put("model", model)
-                    put("source", "netav-launcher")
-                    put("mode", "read_only")
-                }
-                OutputStreamWriter(conn.outputStream, Charsets.UTF_8).use {
-                    it.write(body.toString())
-                    it.flush()
-                }
-                val code = conn.responseCode
-                val stream = if (code in 200..299) conn.inputStream else conn.errorStream
-                val raw = stream?.let { BufferedReader(InputStreamReader(it, Charsets.UTF_8)).readText() }.orEmpty()
-                if (code in 200..299) {
-                    val reply = try {
-                        val obj = JSONObject(raw)
-                        obj.optString("reply", obj.optString("message", raw))
-                    } catch (_: Exception) {
-                        raw
+                    val body = JSONObject().apply {
+                        put("prompt", prompt)
+                        if (model.isNotBlank()) put("model", model)
+                        put("source", "netav-launcher")
+                        put("mode", "read_only")
                     }
-                    onResult(true, reply.take(500).ifBlank { "สำเร็จ (HTTP $code)" })
-                } else {
-                    onResult(false, "Hub ตอบกลับ HTTP $code: ${raw.take(200)}")
+                    OutputStreamWriter(conn.outputStream, Charsets.UTF_8).use {
+                        it.write(body.toString())
+                        it.flush()
+                    }
+                    val code = conn.responseCode
+                    val stream = if (code in 200..299) conn.inputStream else conn.errorStream
+                    val raw = stream?.let { BufferedReader(InputStreamReader(it, Charsets.UTF_8)).readText() }.orEmpty()
+                    if (code in 200..299) {
+                        val reply = try {
+                            val obj = JSONObject(raw)
+                            val provider = obj.optString("provider", "")
+                            val text = obj.optString("reply", obj.optString("message", raw))
+                            if (provider.isNotBlank() && index > 0) "[$provider · fallback #${index + 1}]\n$text" else text
+                        } catch (_: Exception) {
+                            raw
+                        }
+                        onResult(true, reply.take(500).ifBlank { "สำเร็จ (HTTP $code)" })
+                        return@execute
+                    } else {
+                        errors.add("$cleanUrl → HTTP $code")
+                    }
+                } catch (e: Exception) {
+                    errors.add("$cleanUrl → ${e.message ?: e.javaClass.simpleName}")
+                } finally {
+                    conn?.disconnect()
                 }
-            } catch (e: Exception) {
-                onResult(false, "เชื่อมต่อ MCP Hub ไม่ได้: ${e.message ?: e.javaClass.simpleName}")
-            } finally {
-                conn?.disconnect()
             }
+            onResult(false, "เชื่อมต่อ MCP Hub ไม่ได้ทุกปลายทาง:\n${errors.joinToString("\n").take(300)}")
+        }
+    }
+
+    fun sendAudio(
+        baseUrl: String,
+        apiKey: String,
+        model: String,
+        audioFile: java.io.File,
+        onResult: (ok: Boolean, message: String) -> Unit
+    ) {
+        val urls = baseUrl.split(",", ";", "\n")
+            .map { it.trim().trimEnd('/') }
+            .filter { it.startsWith("http") }
+            .distinct()
+        if (urls.isEmpty()) {
+            onResult(false, "ยังไม่ได้ตั้งค่า Endpoint URL (กด SETTING → API Key / โมเดล / MCP Hub)")
+            return
+        }
+        executor.execute {
+            val b64 = try {
+                android.util.Base64.encodeToString(audioFile.readBytes(), android.util.Base64.NO_WRAP)
+            } catch (e: Exception) {
+                onResult(false, "อ่านไฟล์เสียงไม่ได้: ${e.message}")
+                return@execute
+            } finally {
+                audioFile.delete()
+            }
+            val errors = mutableListOf<String>()
+            for ((index, base) in urls.withIndex()) {
+                val targetUrl = if (base.endsWith("/voice")) base else "$base/voice"
+                var conn: HttpURLConnection? = null
+                try {
+                    conn = (URL(targetUrl).openConnection() as HttpURLConnection).apply {
+                        requestMethod = "POST"
+                        connectTimeout = 6000
+                        readTimeout = 20000
+                        doOutput = true
+                        setRequestProperty("Content-Type", "application/json; charset=UTF-8")
+                        if (apiKey.isNotBlank()) {
+                            setRequestProperty("Authorization", "Bearer $apiKey")
+                        }
+                    }
+                    val body = JSONObject().apply {
+                        put("audio_base64", b64)
+                        put("mime_type", "audio/mp4")
+                        put("language", "th")
+                        if (model.isNotBlank()) put("model", model)
+                        put("source", "netav-launcher")
+                        put("mode", "read_only")
+                    }
+                    OutputStreamWriter(conn.outputStream, Charsets.UTF_8).use {
+                        it.write(body.toString())
+                        it.flush()
+                    }
+                    val code = conn.responseCode
+                    val stream = if (code in 200..299) conn.inputStream else conn.errorStream
+                    val raw = stream?.let { BufferedReader(InputStreamReader(it, Charsets.UTF_8)).readText() }.orEmpty()
+                    if (code in 200..299) {
+                        val reply = try {
+                            val obj = JSONObject(raw)
+                            val provider = obj.optString("provider", "")
+                            val text = obj.optString("reply", obj.optString("message", raw))
+                            if (provider.isNotBlank() && index > 0) "[$provider · fallback #${index + 1}]\n$text" else text
+                        } catch (_: Exception) {
+                            raw
+                        }
+                        onResult(true, reply.take(500).ifBlank { "สำเร็จ (HTTP $code)" })
+                        return@execute
+                    } else {
+                        errors.add("$targetUrl → HTTP $code")
+                    }
+                } catch (e: Exception) {
+                    errors.add("$targetUrl → ${e.message ?: e.javaClass.simpleName}")
+                } finally {
+                    conn?.disconnect()
+                }
+            }
+            onResult(false, "ส่งเสียงเข้า API/MCP Hub ไม่ได้:\n${errors.joinToString("\n").take(300)}")
         }
     }
 }

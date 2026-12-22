@@ -13,6 +13,7 @@ import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.app.ActivityCompat
+import androidx.core.content.ContextCompat
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.netav.safelauncher.data.AppInfo
@@ -30,6 +31,7 @@ import com.netav.safelauncher.util.McpHubClient
 import com.netav.safelauncher.util.MediaControlHelper
 import com.netav.safelauncher.util.VoiceAction
 import com.netav.safelauncher.util.VoiceCommandRouter
+import com.netav.safelauncher.util.VoiceRecorderHelper
 import java.util.Locale
 
 class MainActivity : AppCompatActivity() {
@@ -37,6 +39,10 @@ class MainActivity : AppCompatActivity() {
     private lateinit var prefs: SafeLauncherPrefs
     private lateinit var repo: AppRepository
     private lateinit var gpsHelper: GpsSpeedHelper
+    private lateinit var voiceRecorder: VoiceRecorderHelper
+    private val liveTripTracker = com.netav.safelauncher.util.LiveTripTracker()
+    private var tripTickRunnable: Runnable? = null
+    private var activeDashboardUpdater: (() -> Unit)? = null
 
     private lateinit var safeContainer: LinearLayout
     private lateinit var extraDimOverlay: View
@@ -48,15 +54,48 @@ class MainActivity : AppCompatActivity() {
     private lateinit var txtCarPlaySub: TextView
     private lateinit var txtDimLabel: TextView
     private lateinit var txtBatterySummary: TextView
+    private lateinit var txtHeroEffValue: TextView
+    private lateinit var txtHeroEffUnit: TextView
+    private lateinit var txtHeroTariff: TextView
+    private lateinit var txtTripSummaryStrip: TextView
+    private lateinit var btnTripToggle: TextView
+    private lateinit var txtHomeVolume: TextView
+    private lateinit var txtHomeDim: TextView
+    private lateinit var seekHomeVolume: android.widget.SeekBar
+    private lateinit var seekHomeDim: android.widget.SeekBar
+    private lateinit var audioManager: android.media.AudioManager
+    private lateinit var txtDriveModeTitle: TextView
+    private lateinit var txtDriveModeSub: TextView
+    private lateinit var txtAppsCount: TextView
+    private lateinit var imgDriveModeIcon: android.widget.ImageView
+    private lateinit var btnDriveModeToggle: View
     private lateinit var pinnedHeader: TextView
     private lateinit var pinnedRecycler: RecyclerView
-    private lateinit var allAppsRecycler: RecyclerView
 
     private lateinit var pinnedAdapter: AppGridAdapter
     private lateinit var allAppsAdapter: AppGridAdapter
 
     private var allApps: List<AppInfo> = emptyList()
     private var lastGpsSnapshot: GpsSnapshot = GpsSnapshot()
+    private var isSportMode: Boolean = false
+    private var lastModeSwitchMs: Long = 0L
+    private val uiHandler = android.os.Handler(android.os.Looper.getMainLooper())
+    private val modeCooldownRunnable = object : Runnable {
+        override fun run() {
+            val remainingMs = DRIVE_MODE_COOLDOWN_MS - (System.currentTimeMillis() - lastModeSwitchMs)
+            if (remainingMs > 0L) {
+                val sec = ((remainingMs + 999L) / 1000L).toInt()
+                btnDriveModeToggle.isEnabled = false
+                btnDriveModeToggle.alpha = 0.6f
+                txtDriveModeSub.text = "กันกดซ้ำ • รอ $sec วิ..."
+                uiHandler.postDelayed(this, 250L)
+            } else {
+                btnDriveModeToggle.isEnabled = true
+                btnDriveModeToggle.alpha = 1.0f
+                txtDriveModeSub.text = "แตะเพื่อสลับ Normal / Sport (ดีเลย์ 3 วิ)"
+            }
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -65,14 +104,18 @@ class MainActivity : AppCompatActivity() {
         prefs = SafeLauncherPrefs(this)
         repo = AppRepository(this)
         gpsHelper = GpsSpeedHelper(this)
+        voiceRecorder = VoiceRecorderHelper(this)
+        audioManager = getSystemService(AUDIO_SERVICE) as android.media.AudioManager
 
         bindViews()
         setupLists()
         setupActions()
+        setupHomeSliders()
         applySafeMarginsAndGrid()
         applyExtraDim()
         refreshApps()
         refreshBatterySummary()
+        refreshHeroEfficiency()
         refreshNetworkStatus()
     }
 
@@ -80,9 +123,16 @@ class MainActivity : AppCompatActivity() {
         super.onStart()
         gpsHelper.start { snap ->
             lastGpsSnapshot = snap
+            val loc = snap.lastLocation
+            if (liveTripTracker.isActive() && loc != null) {
+                liveTripTracker.addFix(loc.latitude, loc.longitude, loc.accuracy, snap.speedKmh)
+            }
             runOnUiThread {
                 speedGauge.update(snap.speedKmh, snap.overallStatus)
                 refreshStatusPill()
+                if (liveTripTracker.isActive()) {
+                    refreshTripUi()
+                }
             }
         }
     }
@@ -91,6 +141,8 @@ class MainActivity : AppCompatActivity() {
         super.onResume()
         refreshNetworkStatus()
         refreshBatterySummary()
+        refreshHeroEfficiency()
+        syncVolumeSlider()
     }
 
     override fun onStop() {
@@ -109,9 +161,22 @@ class MainActivity : AppCompatActivity() {
         txtCarPlaySub = findViewById(R.id.txtCarPlaySub)
         txtDimLabel = findViewById(R.id.txtDimLabel)
         txtBatterySummary = findViewById(R.id.txtBatterySummary)
+        txtHeroEffValue = findViewById(R.id.txtHeroEffValue)
+        txtHeroEffUnit = findViewById(R.id.txtHeroEffUnit)
+        txtHeroTariff = findViewById(R.id.txtHeroTariff)
+        txtTripSummaryStrip = findViewById(R.id.txtTripSummaryStrip)
+        btnTripToggle = findViewById(R.id.btnTripToggle)
+        txtHomeVolume = findViewById(R.id.txtHomeVolume)
+        txtHomeDim = findViewById(R.id.txtHomeDim)
+        seekHomeVolume = findViewById(R.id.seekHomeVolume)
+        seekHomeDim = findViewById(R.id.seekHomeDim)
+        txtDriveModeTitle = findViewById(R.id.txtDriveModeTitle)
+        txtDriveModeSub = findViewById(R.id.txtDriveModeSub)
+        txtAppsCount = findViewById(R.id.txtAppsCount)
+        imgDriveModeIcon = findViewById(R.id.imgDriveModeIcon)
+        btnDriveModeToggle = findViewById(R.id.btnDriveModeToggle)
         pinnedHeader = findViewById(R.id.pinnedHeader)
         pinnedRecycler = findViewById(R.id.pinnedRecycler)
-        allAppsRecycler = findViewById(R.id.allAppsRecycler)
     }
 
     private fun setupLists() {
@@ -135,9 +200,7 @@ class MainActivity : AppCompatActivity() {
 
         // Disable item animations to prevent visual flicker on Neta V's GPU
         pinnedRecycler.itemAnimator = null
-        allAppsRecycler.itemAnimator = null
         pinnedRecycler.adapter = pinnedAdapter
-        allAppsRecycler.adapter = allAppsAdapter
     }
 
     private fun setupActions() {
@@ -205,21 +268,6 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
-        findViewById<View>(R.id.btnDrivingMode).apply {
-            setOnClickListener {
-                val p1 = prefs.drivingModeApp1 ?: repo.detectMapsPackage(prefs.boundMapsPackage, allApps)
-                repo.safeLaunchPackage(
-                    this@MainActivity,
-                    p1,
-                    "ยังไม่ได้ตั้งค่าโหมดขับขี่ — กดค้างเพื่อเลือกแอป"
-                )
-            }
-            setOnLongClickListener {
-                SafeDialogs.showDrivingModeDialog(this@MainActivity, prefs, repo, allApps)
-                true
-            }
-        }
-
         findViewById<View>(R.id.btnExtraDim).setOnClickListener {
             SafeDialogs.showExtraDimDialog(this, prefs) { applyExtraDim() }
         }
@@ -227,21 +275,16 @@ class MainActivity : AppCompatActivity() {
         findViewById<View>(R.id.btnEfficiency).setOnClickListener {
             SafeDialogs.showEfficiencyDialog(this, prefs)
         }
+        findViewById<View>(R.id.heroEfficiencyCard).setOnClickListener {
+            SafeDialogs.showEfficiencyDialog(this, prefs)
+        }
 
         findViewById<View>(R.id.btnSportRegen).apply {
             setOnClickListener {
-                val pkg = repo.detectCarSettingsPackage(prefs.boundCarSettingsPackage, allApps)
-                if (pkg != null) {
-                    repo.safeLaunchPackage(this@MainActivity, pkg, "เปิดหน้าตั้งค่ารถไม่ได้")
-                } else {
-                    repo.safeOpenSettings(this@MainActivity, Settings.ACTION_SETTINGS)
-                }
+                showAppSettingsDialog()
             }
             setOnLongClickListener {
-                SafeDialogs.showAppPicker(this@MainActivity, "เลือกแอปตั้งค่ารถ (Sport/Regen)", allApps) {
-                    prefs.boundCarSettingsPackage = it.packageName
-                    Toast.makeText(this@MainActivity, "ผูกปุ่ม Sport/Regen กับ ${it.label}", Toast.LENGTH_SHORT).show()
-                }
+                showAppSettingsDialog()
                 true
             }
         }
@@ -250,6 +293,7 @@ class MainActivity : AppCompatActivity() {
             setOnClickListener {
                 SafeDialogs.showBatteryHealthDialog(this@MainActivity, prefs, repo, allApps) {
                     refreshBatterySummary()
+        refreshHeroEfficiency()
                 }
             }
             setOnLongClickListener {
@@ -273,6 +317,15 @@ class MainActivity : AppCompatActivity() {
         findViewById<View>(R.id.btnVoiceTalk).setOnClickListener {
             startVoiceInput()
         }
+        btnDriveModeToggle.setOnClickListener {
+            onDriveModeToggleClicked()
+        }
+        findViewById<View>(R.id.btnOpenApps).setOnClickListener {
+            showAllAppsDialog()
+        }
+        findViewById<View>(R.id.btnAnalysis).setOnClickListener {
+            showAnalysisDialog()
+        }
         findViewById<View>(R.id.btnMediaPrev).setOnClickListener {
             MediaControlHelper.sendPrevious(this)
         }
@@ -282,6 +335,315 @@ class MainActivity : AppCompatActivity() {
         findViewById<View>(R.id.btnMediaNext).setOnClickListener {
             MediaControlHelper.sendNext(this)
         }
+        findViewById<View>(R.id.tripSummaryStrip).setOnClickListener {
+            showTripDashboardDialog()
+        }
+        btnTripToggle.setOnClickListener {
+            onTripToggleClicked()
+        }
+        findViewById<View>(R.id.btnStripMaintenance).setOnClickListener {
+            SafeDialogs.showMaintenanceDialog(this, prefs)
+        }
+        findViewById<View>(R.id.heroEfficiencyCard).setOnClickListener {
+            showTripDashboardDialog()
+        }
+    }
+
+    private fun onTripToggleClicked() {
+        if (!liveTripTracker.isActive()) {
+            liveTripTracker.start()
+            startTripTicker()
+            refreshTripUi()
+            CrashLogger.info(this, "Live trip started")
+            Toast.makeText(this, "เริ่มจับระยะทางแล้ว", Toast.LENGTH_SHORT).show()
+        } else {
+            val finished = liveTripTracker.stop()
+            stopTripTicker()
+            refreshTripUi()
+            showFinishTripDialog(finished)
+        }
+    }
+
+    private fun startTripTicker() {
+        stopTripTicker()
+        val r = object : Runnable {
+            override fun run() {
+                if (!liveTripTracker.isActive()) return
+                refreshTripUi()
+                activeDashboardUpdater?.invoke()
+                uiHandler.postDelayed(this, 1000L)
+            }
+        }
+        tripTickRunnable = r
+        uiHandler.postDelayed(r, 1000L)
+    }
+
+    private fun stopTripTicker() {
+        tripTickRunnable?.let { uiHandler.removeCallbacks(it) }
+        tripTickRunnable = null
+    }
+
+    private fun refreshTripUi() {
+        val records = prefs.getTripRecords()
+        val totalSavedDist = records.sumOf { it.distanceKm.coerceAtLeast(0.0) }
+        val avgKmPerKwh = com.netav.safelauncher.util.EfficiencyCalculator.averageKmPerKwh(records)
+        if (liveTripTracker.isActive()) {
+            val live = liveTripTracker.snapshot()
+            val timeStr = com.netav.safelauncher.util.LiveTripTracker.formatElapsed(live.elapsedSeconds)
+            txtTripSummaryStrip.text = String.format(
+                Locale.US,
+                "● %.2f กม. · %s · Avg %.0f km/h",
+                live.distanceKm,
+                timeStr,
+                live.avgSpeedKmh
+            )
+            txtTripSummaryStrip.setTextColor(android.graphics.Color.parseColor("#30D158"))
+            btnTripToggle.text = "■ จบทริป"
+            btnTripToggle.setBackgroundResource(R.drawable.bg_tile_slate)
+            btnTripToggle.setTextColor(android.graphics.Color.parseColor("#FF6A3D"))
+        } else {
+            val effStr = if (avgKmPerKwh > 0.0) String.format(Locale.US, "%.2f km/kWh", avgKmPerKwh) else "-- km/kWh"
+            txtTripSummaryStrip.text = String.format(
+                Locale.US,
+                "สะสม %.1f กม. · เฉลี่ย %s · %d ทริป",
+                totalSavedDist,
+                effStr,
+                records.size
+            )
+            txtTripSummaryStrip.setTextColor(android.graphics.Color.parseColor("#B8C0CC"))
+            btnTripToggle.text = "▶ เริ่มทริป"
+            btnTripToggle.setBackgroundResource(R.drawable.bg_tile_emerald)
+            btnTripToggle.setTextColor(android.graphics.Color.parseColor("#30D158"))
+        }
+        activeDashboardUpdater?.invoke()
+    }
+
+    private fun showFinishTripDialog(finished: com.netav.safelauncher.util.LiveTripState) {
+        val timeStr = com.netav.safelauncher.util.LiveTripTracker.formatElapsed(finished.elapsedSeconds)
+        val deviceBatteryPct = try {
+            val bm = getSystemService(BATTERY_SERVICE) as? android.os.BatteryManager
+            bm?.getIntProperty(android.os.BatteryManager.BATTERY_PROPERTY_CAPACITY)?.takeIf { it in 0..100 }
+        } catch (_: Exception) {
+            null
+        }
+
+        val elmClient = com.netav.safelauncher.obd.Elm327BluetoothClient(this)
+        val pairedElm = try {
+            elmClient.listPairedDevices()
+        } catch (_: Exception) {
+            emptyList()
+        }
+        val obdTarget = pairedElm.firstOrNull()
+
+        val d = resources.displayMetrics.density
+        val pad = (18 * d).toInt()
+        val box = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(pad, pad, pad, pad)
+        }
+        val txtSummary = TextView(this).apply {
+            setTextColor(android.graphics.Color.parseColor("#E6EDF3"))
+            textSize = 13f
+        }
+        val txtSources = TextView(this).apply {
+            setTextColor(android.graphics.Color.parseColor("#8B949E"))
+            textSize = 12f
+            setPadding(0, (8 * d).toInt(), 0, 0)
+        }
+        box.addView(txtSummary)
+        box.addView(txtSources)
+
+        fun renderSummary(obdNote: String, savedNote: String) {
+            txtSummary.text = String.format(
+                Locale.US,
+                "ระยะทาง (GPS): %.2f กม.\nเวลาเดินทาง: %s\nความเร็วเฉลี่ย: %.1f km/h · สูงสุด: %.0f km/h\n%s",
+                finished.distanceKm,
+                timeStr,
+                finished.avgSpeedKmh,
+                finished.maxSpeedKmh,
+                savedNote
+            )
+            txtSources.text = buildString {
+                appendLine("แหล่งข้อมูลอัตโนมัติ (ไม่ต้องกรอกเอง):")
+                appendLine("• GPS: ${if (finished.fixCount > 0) "จับได้ ${finished.fixCount} จุด" else "ไม่พบสัญญาณ (จอรถรุ่นนี้ไม่มี GPS ในตัว)"}")
+                appendLine("• OBD2 (Read-Only): $obdNote")
+                append("• แบตเครื่อง: ${deviceBatteryPct?.let { "$it%" } ?: "ไม่รายงาน"}")
+            }
+        }
+
+        val autoSavedNote = if (finished.distanceKm > 0.0) {
+            prefs.addTripRecord(
+                com.netav.safelauncher.data.TripEfficiencyRecord(
+                    timestampMs = System.currentTimeMillis(),
+                    label = "Auto Trip",
+                    socStartPercent = 0.0,
+                    socEndPercent = 0.0,
+                    distanceKm = finished.distanceKm,
+                    batteryCapacityKwh = prefs.batteryCapacityKwh,
+                    tariffId = prefs.selectedTariffId,
+                    bahtPerKwh = prefs.getCurrentTariffRate()
+                )
+            )
+            refreshHeroEfficiency()
+            CrashLogger.info(this, "Auto trip saved: ${String.format(Locale.US, "%.2f", finished.distanceKm)} km ($timeStr)")
+            "✓ บันทึกทริปอัตโนมัติแล้ว"
+        } else {
+            "ไม่มีระยะทางจาก GPS — ไม่บันทึกทริปว่าง"
+        }
+
+        if (obdTarget != null) {
+            renderSummary("กำลังอ่านจาก ${obdTarget.name ?: obdTarget.address}...", autoSavedNote)
+            elmClient.readSnapshotOnce(obdTarget.address) { snap ->
+                runOnUiThread {
+                    if (snap.connected) {
+                        prefs.addBatteryHealthRecord(
+                            com.netav.safelauncher.data.BatteryHealthRecord(
+                                timestampMs = System.currentTimeMillis(),
+                                aux12vVoltage = snap.aux12vVoltage,
+                                isReadyOrCharging = false,
+                                hvSohPercent = null,
+                                hvDeltaMv = null,
+                                hvTempC = null,
+                                bcuLatencyMs = snap.bcuLatencyMs,
+                                notes = "Auto Trip End (${snap.deviceName})"
+                            )
+                        )
+                        refreshBatterySummary()
+                        renderSummary(
+                            "12V=${snap.aux12vVoltage ?: "--"}V · BCU=${snap.bcuLatencyMs ?: "--"}ms (บันทึกแล้ว)",
+                            autoSavedNote
+                        )
+                    } else {
+                        renderSummary(snap.statusMessage, autoSavedNote)
+                    }
+                    elmClient.release()
+                }
+            }
+        } else {
+            elmClient.release()
+            renderSummary("ยังไม่จับคู่หัวอ่าน ELM327", autoSavedNote)
+        }
+
+        android.app.AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+            .setTitle("สรุปสิ้นสุดทริป (อัตโนมัติ)")
+            .setView(box)
+            .setPositiveButton("ตกลง", null)
+            .show()
+    }
+
+    private fun showTripDashboardDialog() {
+        val view = layoutInflater.inflate(R.layout.dialog_trip_dashboard, null)
+        val txtLiveStatus = view.findViewById<TextView>(R.id.txtDashLiveStatus)
+        val txtLiveMetrics = view.findViewById<TextView>(R.id.txtDashLiveMetrics)
+        val txtTotalDist = view.findViewById<TextView>(R.id.txtDashTotalDist)
+        val txtTripCount = view.findViewById<TextView>(R.id.txtDashTripCount)
+        val txtAvgDist = view.findViewById<TextView>(R.id.txtDashAvgDist)
+        val txtAvgEff = view.findViewById<TextView>(R.id.txtDashAvgEff)
+        val txtTotalEnergy = view.findViewById<TextView>(R.id.txtDashTotalEnergy)
+        val txtAvgCostKm = view.findViewById<TextView>(R.id.txtDashAvgCostKm)
+        val txtTotalCost = view.findViewById<TextView>(R.id.txtDashTotalCost)
+        val btnToggle = view.findViewById<android.widget.Button>(R.id.btnDashToggleTrip)
+
+        fun update() {
+            val records = prefs.getTripRecords()
+            val live = liveTripTracker.snapshot()
+            val totalDist = records.sumOf { it.distanceKm.coerceAtLeast(0.0) } + (if (live.active) live.distanceKm else 0.0)
+            val totalEnergy = records.sumOf { it.energyUsedKwh.coerceAtLeast(0.0) }
+            val totalCost = records.sumOf { it.totalCostBaht.coerceAtLeast(0.0) }
+            val avgDist = if (records.isNotEmpty()) records.sumOf { it.distanceKm } / records.size else 0.0
+            val avgEff = com.netav.safelauncher.util.EfficiencyCalculator.averageKmPerKwh(records)
+            val avgCostKm = com.netav.safelauncher.util.EfficiencyCalculator.averageBahtPerKm(records)
+
+            if (live.active) {
+                txtLiveStatus.text = "● กำลังจับระยะทางเรียลไทม์..."
+                txtLiveStatus.setTextColor(android.graphics.Color.parseColor("#30D158"))
+                btnToggle.text = "■ สิ้นสุดระยะทาง & บันทึกทริป"
+                btnToggle.setBackgroundResource(R.drawable.bg_tile_slate)
+                btnToggle.setTextColor(android.graphics.Color.parseColor("#FF6A3D"))
+            } else {
+                txtLiveStatus.text = "สถานะ: พร้อมเริ่มจับระยะทาง"
+                txtLiveStatus.setTextColor(android.graphics.Color.parseColor("#6EA8FF"))
+                btnToggle.text = "▶ เริ่มจับระยะทาง"
+                btnToggle.setBackgroundResource(R.drawable.bg_tile_emerald)
+                btnToggle.setTextColor(android.graphics.Color.parseColor("#30D158"))
+            }
+            txtLiveMetrics.text = String.format(
+                Locale.US,
+                "%.2f กม.  ·  %s  ·  เฉลี่ย %.1f km/h  ·  สูงสุด %.0f km/h",
+                live.distanceKm,
+                com.netav.safelauncher.util.LiveTripTracker.formatElapsed(live.elapsedSeconds),
+                live.avgSpeedKmh,
+                live.maxSpeedKmh
+            )
+            txtTotalDist.text = String.format(Locale.US, "%.1f กม.", totalDist)
+            txtTripCount.text = "${records.size} ทริป"
+            txtAvgDist.text = String.format(Locale.US, "%.1f กม.", avgDist)
+            txtAvgEff.text = if (avgEff > 0.0) String.format(Locale.US, "%.2f km/kWh", avgEff) else "--"
+            txtTotalEnergy.text = String.format(Locale.US, "พลังงานรวม %.1f kWh", totalEnergy)
+            txtAvgCostKm.text = if (avgCostKm > 0.0) String.format(Locale.US, "%.2f ฿/กม.", avgCostKm) else "-- ฿/กม."
+            txtTotalCost.text = String.format(Locale.US, "สะสมรวม %,.0f ฿", totalCost)
+        }
+
+        val dialog = android.app.AlertDialog.Builder(this)
+            .setView(view)
+            .create()
+        dialog.window?.setBackgroundDrawableResource(android.R.color.transparent)
+        activeDashboardUpdater = { update() }
+        dialog.setOnDismissListener { activeDashboardUpdater = null }
+
+        btnToggle.setOnClickListener {
+            if (liveTripTracker.isActive()) {
+                dialog.dismiss()
+            }
+            onTripToggleClicked()
+            if (dialog.isShowing) update()
+        }
+        view.findViewById<View>(R.id.btnDashOpenTariff).setOnClickListener {
+            dialog.dismiss()
+            SafeDialogs.showEfficiencyDialog(this, prefs)
+        }
+        view.findViewById<View>(R.id.btnDashClose).setOnClickListener {
+            dialog.dismiss()
+        }
+        update()
+        dialog.show()
+    }
+
+    private fun setupHomeSliders() {
+        val maxVol = audioManager.getStreamMaxVolume(android.media.AudioManager.STREAM_MUSIC).coerceAtLeast(1)
+        seekHomeVolume.max = maxVol
+        syncVolumeSlider()
+        seekHomeVolume.setOnSeekBarChangeListener(object : android.widget.SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(sb: android.widget.SeekBar?, progress: Int, fromUser: Boolean) {
+                if (fromUser) {
+                    audioManager.setStreamVolume(android.media.AudioManager.STREAM_MUSIC, progress, 0)
+                    txtHomeVolume.text = progress.toString()
+                }
+            }
+            override fun onStartTrackingTouch(sb: android.widget.SeekBar?) {}
+            override fun onStopTrackingTouch(sb: android.widget.SeekBar?) {}
+        })
+
+        seekHomeDim.max = SafeLauncherPrefs.MAX_EXTRA_DIM_PERCENT
+        seekHomeDim.progress = prefs.extraDimPercent
+        txtHomeDim.text = "${prefs.extraDimPercent}%"
+        seekHomeDim.setOnSeekBarChangeListener(object : android.widget.SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(sb: android.widget.SeekBar?, progress: Int, fromUser: Boolean) {
+                if (fromUser) {
+                    prefs.extraDimPercent = progress
+                    applyExtraDim()
+                }
+            }
+            override fun onStartTrackingTouch(sb: android.widget.SeekBar?) {}
+            override fun onStopTrackingTouch(sb: android.widget.SeekBar?) {}
+        })
+    }
+
+    private fun syncVolumeSlider() {
+        if (!::audioManager.isInitialized || !::seekHomeVolume.isInitialized) return
+        val cur = audioManager.getStreamVolume(android.media.AudioManager.STREAM_MUSIC)
+        seekHomeVolume.progress = cur
+        txtHomeVolume.text = cur.toString()
     }
 
     private fun applySafeMarginsAndGrid() {
@@ -293,18 +655,223 @@ class MainActivity : AppCompatActivity() {
             (prefs.marginBottomDp * d).toInt()
         )
         pinnedRecycler.layoutManager = GridLayoutManager(this, prefs.gridColumns)
-        allAppsRecycler.layoutManager = GridLayoutManager(this, prefs.gridColumns)
+    }
+
+    private fun onDriveModeToggleClicked() {
+        val now = System.currentTimeMillis()
+        if (now - lastModeSwitchMs < DRIVE_MODE_COOLDOWN_MS) {
+            return
+        }
+        lastModeSwitchMs = now
+        isSportMode = !isSportMode
+        val modeName = if (isSportMode) "SPORT" else "NORMAL"
+        val modeColor = if (isSportMode) {
+            android.graphics.Color.parseColor("#FF6A3D")
+        } else {
+            android.graphics.Color.parseColor("#6EA8FF")
+        }
+        txtDriveModeTitle.text = "โหมดขับ: $modeName"
+        txtDriveModeTitle.setTextColor(modeColor)
+        imgDriveModeIcon.setColorFilter(modeColor)
+        uiHandler.removeCallbacks(modeCooldownRunnable)
+        uiHandler.post(modeCooldownRunnable)
+        CrashLogger.info(this, "Drive mode toggle requested: $modeName (cooldown 3s)")
+
+        if (prefs.apiBaseUrl.isNotBlank()) {
+            sendToMcpHub("สลับโหมดขับขี่ $modeName")
+        } else {
+            Toast.makeText(this, "สลับเป็น $modeName (บันทึกฝั่งหน้าจอ • ยังไม่ต่อ MCP/Macro)", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    private fun showAnalysisDialog() {
+        val view = layoutInflater.inflate(R.layout.dialog_analysis, null)
+        val tabDaily = view.findViewById<TextView>(R.id.tabAnalysisDaily)
+        val tabMonthly = view.findViewById<TextView>(R.id.tabAnalysisMonthly)
+        val tabYearly = view.findViewById<TextView>(R.id.tabAnalysisYearly)
+        val tabAll = view.findViewById<TextView>(R.id.tabAnalysisAll)
+        val txtTotalDist = view.findViewById<TextView>(R.id.txtAnTotalDist)
+        val txtTripCount = view.findViewById<TextView>(R.id.txtAnTripCount)
+        val txtAvgEff = view.findViewById<TextView>(R.id.txtAnAvgEff)
+        val txtKwh100 = view.findViewById<TextView>(R.id.txtAnKwh100)
+        val txtEnergyCost = view.findViewById<TextView>(R.id.txtAnEnergyCost)
+        val txtCostPerKm = view.findViewById<TextView>(R.id.txtAnCostPerKm)
+        val txtMaintCost = view.findViewById<TextView>(R.id.txtAnMaintCost)
+        val txtTrueTotal = view.findViewById<TextView>(R.id.txtAnTrueTotal)
+        val txtInsights = view.findViewById<TextView>(R.id.txtAnInsights)
+        val txtBreakdownTitle = view.findViewById<TextView>(R.id.txtAnBreakdownTitle)
+        val txtBreakdownList = view.findViewById<TextView>(R.id.txtAnBreakdownList)
+
+        val tabs = listOf(
+            tabDaily to com.netav.safelauncher.util.AnalysisPeriod.DAILY,
+            tabMonthly to com.netav.safelauncher.util.AnalysisPeriod.MONTHLY,
+            tabYearly to com.netav.safelauncher.util.AnalysisPeriod.YEARLY,
+            tabAll to com.netav.safelauncher.util.AnalysisPeriod.ALL
+        )
+
+        fun render(period: com.netav.safelauncher.util.AnalysisPeriod) {
+            tabs.forEach { (tv, p) ->
+                if (p == period) {
+                    tv.setBackgroundResource(R.drawable.bg_tile_emerald)
+                    tv.setTextColor(android.graphics.Color.parseColor("#30D158"))
+                    tv.setTypeface(null, android.graphics.Typeface.BOLD)
+                } else {
+                    tv.setBackgroundResource(R.drawable.bg_tile_slate)
+                    tv.setTextColor(android.graphics.Color.parseColor("#B8C0CC"))
+                    tv.setTypeface(null, android.graphics.Typeface.NORMAL)
+                }
+            }
+
+            val s = com.netav.safelauncher.util.TripAnalyticsAggregator.summarize(
+                trips = prefs.getTripRecords(),
+                maintLogs = prefs.getMaintenanceLogs(),
+                period = period,
+                batteryCapacityKwh = prefs.batteryCapacityKwh
+            )
+
+            txtTotalDist.text = String.format(Locale.US, "%.1f กม.", s.totalDistanceKm)
+            txtTripCount.text = "${s.totalTrips} ทริป"
+            txtAvgEff.text = if (s.avgKmPerKwh > 0.0) String.format(Locale.US, "%.2f km/kWh", s.avgKmPerKwh) else "--"
+            txtKwh100.text = if (s.kwhPer100Km > 0.0) String.format(Locale.US, "%.1f kWh/100 กม.", s.kwhPer100Km) else "-- kWh/100 กม."
+            txtEnergyCost.text = String.format(Locale.US, "%,.0f ฿", s.totalEnergyCostBaht)
+            txtCostPerKm.text = if (s.avgBahtPerKm > 0.0) String.format(Locale.US, "%.2f ฿/กม.", s.avgBahtPerKm) else "-- ฿/กม."
+            txtMaintCost.text = String.format(Locale.US, "%,.0f ฿", s.totalMaintCostBaht)
+            txtTrueTotal.text = String.format(Locale.US, "รวมทั้งหมด %,.0f ฿", s.totalEnergyCostBaht + s.totalMaintCostBaht)
+
+            val insightLines = mutableListOf<String>()
+            if (s.estRange100Km > 0.0) {
+                insightLines.add(String.format(Locale.US, "• ระยะวิ่งจริงคาดการณ์: %.0f กม. (100%%) · %.0f กม. (สำรอง 20%%)", s.estRange100Km, s.estRange80Km))
+            }
+            if (s.totalDistanceKm > 0.0 && s.totalEnergyCostBaht > 0.0) {
+                insightLines.add(String.format(Locale.US, "• เทียบรถน้ำมัน (~3.20 ฿/กม.): ประหยัดได้ ~%,.0f ฿", s.estFuelSavedBaht))
+            }
+            if (s.totalDistanceKm > 0.0 && s.totalMaintCostBaht > 0.0) {
+                val truePerKm = (s.totalEnergyCostBaht + s.totalMaintCostBaht) / s.totalDistanceKm
+                insightLines.add(String.format(Locale.US, "• ต้นทุนจริงรวมค่าไฟ+ซ่อม: %.2f ฿/กม.", truePerKm))
+            }
+            txtInsights.text = if (insightLines.isEmpty()) {
+                "บันทึกทริปและ % แบตที่ใช้เพื่อคำนวณระยะวิ่งจริงและเทียบค่าน้ำมันที่ประหยัดได้"
+            } else {
+                insightLines.joinToString("\n")
+            }
+
+            txtBreakdownTitle.text = "สรุปแยก${period.labelThai}"
+            txtBreakdownList.text = if (s.buckets.isEmpty()) {
+                "ยังไม่มีข้อมูลทริปหรือค่าซ่อมบำรุง"
+            } else {
+                s.buckets.take(15).joinToString("\n") { b ->
+                    val eff = if (b.avgKmPerKwh > 0.0) String.format(Locale.US, "%.1f km/kWh", b.avgKmPerKwh) else "--"
+                    val maint = if (b.maintCostBaht > 0.0) String.format(Locale.US, " | ซ่อม %,.0f฿", b.maintCostBaht) else ""
+                    String.format(Locale.US, "%s · %.1f กม. (%d) · %s · %,.0f฿%s", b.key, b.distanceKm, b.tripCount, eff, b.energyCostBaht, maint)
+                }
+            }
+        }
+
+        val dialog = android.app.AlertDialog.Builder(this)
+            .setView(view)
+            .create()
+        dialog.window?.setBackgroundDrawableResource(android.R.color.transparent)
+
+        tabs.forEach { (tv, p) ->
+            tv.setOnClickListener { render(p) }
+        }
+        view.findViewById<View>(R.id.btnAnOpenMaint).setOnClickListener {
+            dialog.dismiss()
+            SafeDialogs.showMaintenanceDialog(this, prefs)
+        }
+        view.findViewById<View>(R.id.btnAnClose).setOnClickListener {
+            dialog.dismiss()
+        }
+        render(com.netav.safelauncher.util.AnalysisPeriod.DAILY)
+        dialog.show()
+    }
+
+    private fun showAppSettingsDialog() {
+        val view = layoutInflater.inflate(R.layout.dialog_app_settings, null)
+        val dialog = android.app.AlertDialog.Builder(this)
+            .setView(view)
+            .create()
+        dialog.window?.setBackgroundDrawableResource(android.R.color.transparent)
+        view.findViewById<View>(R.id.optSettingsMargins).setOnClickListener {
+            dialog.dismiss()
+            SafeDialogs.showMarginsDialog(this, prefs) { applySafeMarginsAndGrid() }
+        }
+        view.findViewById<View>(R.id.optSettingsTariff).setOnClickListener {
+            dialog.dismiss()
+            SafeDialogs.showEfficiencyDialog(this, prefs)
+        }
+        view.findViewById<View>(R.id.optSettingsApi).setOnClickListener {
+            dialog.dismiss()
+            SafeDialogs.showApiKeyDialog(this, prefs)
+        }
+        view.findViewById<View>(R.id.optSettingsMaintenance).setOnClickListener {
+            dialog.dismiss()
+            SafeDialogs.showMaintenanceDialog(this, prefs)
+        }
+        view.findViewById<View>(R.id.optSettingsLogs).setOnClickListener {
+            dialog.dismiss()
+            SafeDialogs.showLogsDialog(this, prefs)
+        }
+        view.findViewById<View>(R.id.btnCloseAppSettings).setOnClickListener {
+            dialog.dismiss()
+        }
+        dialog.show()
+    }
+
+    private fun openSystemOrCarSettings() {
+        val pkg = repo.detectCarSettingsPackage(prefs.boundCarSettingsPackage, allApps)
+        if (pkg != null) {
+            repo.safeLaunchPackage(this, pkg, "เปิดหน้าตั้งค่ารถไม่ได้")
+        } else {
+            repo.safeOpenSettings(this, Settings.ACTION_SETTINGS)
+        }
+    }
+
+    private fun showAllAppsDialog() {
+        val view = layoutInflater.inflate(R.layout.dialog_all_apps, null)
+        view.findViewById<TextView>(R.id.txtAppsDialogTitle).text = "แอปทั้งหมด (${allApps.size})"
+        val rv = view.findViewById<RecyclerView>(R.id.dialogAppsRecycler).apply {
+            layoutManager = GridLayoutManager(this@MainActivity, prefs.gridColumns)
+            itemAnimator = null
+            adapter = allAppsAdapter
+        }
+        val dialog = android.app.AlertDialog.Builder(this)
+            .setView(view)
+            .create()
+        dialog.window?.setBackgroundDrawableResource(android.R.color.transparent)
+        view.findViewById<View>(R.id.btnAppsBatteryIcon).setOnClickListener {
+            dialog.dismiss()
+            SafeDialogs.showBatteryHealthDialog(this, prefs, repo, allApps) {
+                refreshBatterySummary()
+            }
+        }
+        view.findViewById<View>(R.id.btnAppsSystemSettingsIcon).setOnClickListener {
+            dialog.dismiss()
+            openSystemOrCarSettings()
+        }
+        view.findViewById<View>(R.id.btnCloseAppsDialog).setOnClickListener {
+            dialog.dismiss()
+        }
+        rv.requestLayout()
+        dialog.show()
     }
 
     private fun applyExtraDim() {
         val pct = prefs.extraDimPercent
         extraDimOverlay.alpha = SafeLauncherPrefs.dimPercentToAlpha(pct)
-        txtDimLabel.text = "หรี่แสง $pct%"
+        txtDimLabel.text = "$pct%"
+        if (::seekHomeDim.isInitialized && seekHomeDim.progress != pct) {
+            seekHomeDim.progress = pct
+        }
+        if (::txtHomeDim.isInitialized) {
+            txtHomeDim.text = "$pct%"
+        }
     }
 
     private fun refreshApps() {
         allApps = repo.loadLaunchableApps()
         allAppsAdapter.submitList(allApps)
+        txtAppsCount.text = "${allApps.size} แอป • เปิดหน้าต่างย่อย"
         refreshPinnedSection()
         refreshHeroLabels()
     }
@@ -348,6 +915,22 @@ class MainActivity : AppCompatActivity() {
             HealthStatus.UNKNOWN -> "GPS --"
         }
         statusPill.text = "$net  •  $gps"
+    }
+
+    private fun refreshHeroEfficiency() {
+        val rate = prefs.getCurrentTariffRate()
+        txtHeroTariff.text = String.format(java.util.Locale.US, "%.2f ฿/kWh", rate)
+        val records = prefs.getTripRecords()
+        val avgEff = com.netav.safelauncher.util.EfficiencyCalculator.averageKmPerKwh(records)
+        val unit = prefs.efficiencyUnit
+        if (avgEff > 0.0) {
+            txtHeroEffValue.text = String.format(java.util.Locale.US, "%.2f", avgEff)
+            txtHeroEffUnit.text = "avg km/kWh"
+        } else {
+            txtHeroEffValue.text = "--"
+            txtHeroEffUnit.text = unit.unitSuffix
+        }
+        refreshTripUi()
     }
 
     private fun refreshBatterySummary() {
@@ -408,58 +991,76 @@ class MainActivity : AppCompatActivity() {
                     refreshStatusPill()
                 }
             }
+        } else if (requestCode == REQ_AUDIO) {
+            val granted = grantResults.any { it == PackageManager.PERMISSION_GRANTED }
+            CrashLogger.info(this, "Audio permission result: granted=$granted")
+            if (granted) {
+                startDirectMicToApi()
+            } else {
+                Toast.makeText(this, "ต้องอนุญาตสิทธิ์ไมโครโฟนเพื่อพูดสั่งงาน", Toast.LENGTH_LONG).show()
+            }
         }
     }
 
     private fun startVoiceInput() {
-        try {
-            val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
-                putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-                putExtra(RecognizerIntent.EXTRA_LANGUAGE, "th-TH")
-                putExtra(RecognizerIntent.EXTRA_PROMPT, "พูดคำสั่ง เช่น แผนที่ / เช็คแบต / ค่าไฟ / หรี่แสง")
-            }
-            @Suppress("DEPRECATION")
-            startActivityForResult(intent, REQ_VOICE)
-        } catch (e: Exception) {
-            CrashLogger.warn(this, "Speech recognizer unavailable", e)
-            showTextCommandDialog()
+        val granted = ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) ==
+            PackageManager.PERMISSION_GRANTED
+        if (!granted) {
+            ActivityCompat.requestPermissions(this, arrayOf(Manifest.permission.RECORD_AUDIO), REQ_AUDIO)
+            return
         }
+        startDirectMicToApi()
     }
 
-    private fun showTextCommandDialog() {
-        val quickLabels = arrayOf(
-            "เช็ครถทั้งหมด (MCP)",
-            "เช็คสุขภาพแอป (MCP)",
-            "สเปคจอ (MCP)",
-            "เช็คจีพีเอส (MCP)",
-            "พิมพ์คำสั่งเอง..."
-        )
-        android.app.AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
-            .setTitle("คำสั่งด่วน / MCP Hub")
-            .setItems(quickLabels) { _, which ->
-                when (which) {
-                    0 -> sendToMcpHub("เช็ครถทั้งหมด")
-                    1 -> sendToMcpHub("เช็คสุขภาพแอป")
-                    2 -> sendToMcpHub("สเปคจอ")
-                    3 -> sendToMcpHub("เช็คจีพีเอส")
-                    4 -> {
-                        val input = android.widget.EditText(this).apply {
-                            hint = "เช่น แผนที่ / เช็คแบต / เช็ครถทั้งหมด"
-                        }
-                        android.app.AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
-                            .setTitle("พิมพ์คำสั่ง")
-                            .setView(input)
-                            .setPositiveButton("ส่ง") { _, _ ->
-                                val txt = input.text?.toString()?.trim().orEmpty()
-                                if (txt.isNotEmpty()) handleVoiceCommand(txt)
-                            }
-                            .setNegativeButton("ยกเลิก", null)
-                            .show()
-                    }
+    private fun startDirectMicToApi() {
+        try {
+            voiceRecorder.start()
+        } catch (e: Exception) {
+            CrashLogger.warn(this, "Mic record start failed", e)
+            Toast.makeText(this, "เปิดไมค์ไม่ได้: ${e.message ?: e.javaClass.simpleName}", Toast.LENGTH_LONG).show()
+            return
+        }
+
+        val view = layoutInflater.inflate(R.layout.dialog_voice_recording, null)
+        val txtStatus = view.findViewById<TextView>(R.id.txtVoiceStatus)
+        val dialog = android.app.AlertDialog.Builder(this)
+            .setView(view)
+            .setCancelable(true)
+            .create()
+        dialog.window?.setBackgroundDrawableResource(android.R.color.transparent)
+        dialog.setOnCancelListener {
+            voiceRecorder.stopAndDiscard()
+        }
+        view.findViewById<View>(R.id.btnVoiceCancel).setOnClickListener {
+            voiceRecorder.stopAndDiscard()
+            dialog.dismiss()
+        }
+        view.findViewById<View>(R.id.btnVoiceSend).setOnClickListener {
+            val file = voiceRecorder.stopAndGetFile()
+            if (file == null) {
+                Toast.makeText(this, "ไม่พบเสียงที่บันทึกไว้ ลองพูดอีกครั้ง", Toast.LENGTH_SHORT).show()
+                dialog.dismiss()
+                return@setOnClickListener
+            }
+            txtStatus.text = "กำลังส่งเข้า API..."
+            McpHubClient.sendAudio(
+                baseUrl = prefs.apiBaseUrl,
+                apiKey = prefs.apiKey,
+                model = prefs.apiModel,
+                audioFile = file
+            ) { ok, reply ->
+                runOnUiThread {
+                    dialog.dismiss()
+                    CrashLogger.info(this, "Voice API ok=$ok")
+                    android.app.AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+                        .setTitle(if (ok) "คำตอบจาก AI / MCP" else "Voice API")
+                        .setMessage(reply)
+                        .setPositiveButton("ปิด", null)
+                        .show()
                 }
             }
-            .setNegativeButton("ปิด", null)
-            .show()
+        }
+        dialog.show()
     }
 
     private fun sendToMcpHub(prompt: String) {
@@ -527,6 +1128,8 @@ class MainActivity : AppCompatActivity() {
 
     companion object {
         private const val REQ_LOCATION = 1001
+        private const val REQ_AUDIO = 1003
+        private const val DRIVE_MODE_COOLDOWN_MS = 3000L
         private const val REQ_VOICE = 1002
     }
 }

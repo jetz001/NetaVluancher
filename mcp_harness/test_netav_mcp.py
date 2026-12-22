@@ -1,7 +1,9 @@
 import json
+import os
 import unittest
 from unittest.mock import patch
 
+import llm_fallback
 import netav_mcp_http_hub as hub
 import netav_mcp_server as srv
 
@@ -79,6 +81,112 @@ class NetaVMcpHarnessTest(unittest.TestCase):
             tool_name, reply, _ = hub.route_prompt("ความละเอียดจอเท่าไร")
             self.assertEqual(tool_name, "check_headunit_display")
             self.assertIn("1080x1920", reply)
+
+    def test_openrouter_model_fallback_and_tool_call(self):
+        calls = []
+
+        def fake_post(url, payload, headers, timeout):
+            calls.append(payload["model"])
+            if payload["model"] == "model-a:free":
+                raise RuntimeError("HTTP 429 rate limited")
+            if "tools" in payload:
+                return {
+                    "choices": [
+                        {
+                            "message": {
+                                "role": "assistant",
+                                "tool_calls": [
+                                    {
+                                        "id": "tc1",
+                                        "function": {
+                                            "name": "calculate_ev_efficiency",
+                                            "arguments": json.dumps(
+                                                {"soc_start_percent": 90, "soc_end_percent": 80, "distance_km": 25}
+                                            ),
+                                        },
+                                    }
+                                ],
+                            }
+                        }
+                    ]
+                }
+            return {"choices": [{"message": {"role": "assistant", "content": "กินไฟ 6.49 km/kWh ครับ"}}]}
+
+        res = llm_fallback.call_openrouter(
+            prompt="คำนวณอัตราสิ้นเปลือง",
+            api_key="test-key",
+            models=["model-a:free", "model-b:free"],
+            mcp_tools=srv.TOOLS,
+            dispatch=srv.DISPATCH,
+            post_fn=fake_post,
+        )
+        self.assertEqual(calls[0], "model-a:free")
+        self.assertEqual(res["provider"], "openrouter:model-b:free")
+        self.assertEqual(res["tool"], "calculate_ev_efficiency")
+        self.assertIn("6.49", res["reply"])
+
+    def test_resolve_falls_back_to_gemini_then_local(self):
+        def always_fail(url, payload, headers, timeout):
+            if "openrouter.ai" in url:
+                raise RuntimeError("429")
+            return {"candidates": [{"content": {"parts": [{"text": "ตอบจาก Gemini สำรองครับ"}]}}]}
+
+        with patch.dict(os.environ, {"OPENROUTER_API_KEY": "or-k", "GEMINI_API_KEY": "gem-k"}, clear=False):
+            res = llm_fallback.resolve_with_fallback(
+                prompt="สวัสดี",
+                mcp_tools=srv.TOOLS,
+                dispatch=srv.DISPATCH,
+                local_router_fn=lambda p, d: ("local", "local-reply", {}),
+                post_fn=always_fail,
+            )
+            self.assertEqual(res["provider"], "gemini:gemini-2.5-flash-lite")
+            self.assertEqual(res["reply"], "ตอบจาก Gemini สำรองครับ")
+            self.assertTrue(len(res["fallback_trace"]) == 1)
+
+        with patch.dict(os.environ, {"OPENROUTER_API_KEY": "", "GEMINI_API_KEY": ""}, clear=False):
+            res_local = llm_fallback.resolve_with_fallback(
+                prompt="เช็คจีพีเอส",
+                mcp_tools=srv.TOOLS,
+                dispatch=srv.DISPATCH,
+                local_router_fn=lambda p, d: ("check_gps_status", "GPS local fallback", {}),
+                post_fn=always_fail,
+            )
+            self.assertEqual(res_local["provider"], "local_router")
+            self.assertEqual(res_local["tool"], "check_gps_status")
+
+    def test_media_control_and_radio_routing(self):
+        with patch.object(srv, "connected_devices", return_value=["10.0.0.2:5555"]), patch.object(
+            srv, "run_adb", return_value=(0, "", "")
+        ) as mock_adb:
+            tool_name, reply, data = hub.route_prompt("เพลงถัดไป")
+            self.assertEqual(tool_name, "media_control")
+            self.assertEqual(data["keycode"], "KEYCODE_MEDIA_NEXT")
+            self.assertIn("ถัดไป", reply)
+            self.assertTrue(mock_adb.called)
+
+        tool_name, reply, data = hub.route_prompt("ปรับแอร์ 24 องศา")
+        self.assertEqual(tool_name, "hvac_info")
+        self.assertEqual(data["status"], "pending_ui_map")
+        self.assertIn("uiautomator", reply)
+
+        bad = srv.media_control("rm_rf_ecu")
+        self.assertEqual(bad["status"], "error")
+
+    def test_open_car_app_allowlist(self):
+        with patch.object(srv, "connected_devices", return_value=["10.0.0.2:5555"]), patch.object(
+            srv,
+            "run_adb",
+            side_effect=[
+                (0, "package:com.ts.dvdplayer\npackage:gb.xxy.hr", ""),
+                (0, "Events injected: 1", ""),
+            ],
+        ):
+            res = srv.open_car_app("radio")
+            self.assertEqual(res["status"], "ok")
+            self.assertEqual(res["package"], "com.ts.dvdplayer")
+
+        blocked = srv.open_car_app("ecu_flasher")
+        self.assertEqual(blocked["status"], "error")
 
 
 if __name__ == "__main__":

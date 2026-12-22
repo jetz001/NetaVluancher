@@ -56,9 +56,8 @@
 
             <EditText
                 android:id="@+id/edtCustomTariff"
-                android:layout_width="0dp"
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_weight="1"
                 android:hint="เรทกำหนดเอง (บาท/kWh)"
                 android:inputType="numberDecimal"
                 android:textColor="@color/ev_text_primary"
@@ -67,18 +66,16 @@
             <EditText
                 android:id="@+id/edtCapacityKwh"
                 android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:hint="ความจุแบต (kWh)"
-                android:inputType="numberDecimal"
-                android:textColor="@color/ev_text_primary"
-                android:textColorHint="@color/ev_text_muted" />
+                android:layout_height="0dp"
+                android:visibility="gone"
+                android:text="38.5"
+                android:inputType="numberDecimal" />
         </LinearLayout>
 
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
+            android:visibility="gone"
             android:orientation="horizontal">
 
             <EditText
@@ -116,15 +113,28 @@
             android:id="@+id/btnCalcSaveTrip"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="10dp"
+            android:visibility="gone"
             android:text="คำนวณ &amp; บันทึกทริป" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:fontFamily="monospace"
+            android:letterSpacing="0.12"
+            android:text="บันทึกล่าสุด (รอดึงอัตโนมัติจาก OBD2 / GPS)"
+            android:textColor="@color/ev_cyan"
+            android:textSize="11sp"
+            android:textStyle="bold" />
 
         <TextView
             android:id="@+id/txtTripHistory"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
-            android:textColor="@color/ev_text_secondary"
+            android:layout_marginTop="6dp"
+            android:background="@drawable/bg_tile_slate"
+            android:padding="12dp"
+            android:textColor="@color/ev_text_primary"
             android:textSize="12sp" />
     </LinearLayout>
 </ScrollView>

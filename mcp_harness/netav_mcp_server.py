@@ -273,6 +273,71 @@ def calculate_ev_efficiency(
     }
 
 
+MEDIA_KEYEVENTS = {
+    "play_pause": "KEYCODE_MEDIA_PLAY_PAUSE",
+    "next": "KEYCODE_MEDIA_NEXT",
+    "previous": "KEYCODE_MEDIA_PREVIOUS",
+    "prev": "KEYCODE_MEDIA_PREVIOUS",
+    "vol_up": "KEYCODE_VOLUME_UP",
+    "vol_down": "KEYCODE_VOLUME_DOWN",
+    "mute": "KEYCODE_VOLUME_MUTE",
+}
+
+SAFE_APP_TARGETS = {
+    "radio": ["com.ts.dvdplayer", "com.ts.MainUI"],
+    "music": ["com.google.android.apps.youtube.music", "com.spotify.music"],
+    "youtube": ["vbox.com.google.android.youtube", "com.google.android.youtube"],
+    "hur": ["gb.xxy.hr"],
+    "android_auto": ["gb.xxy.hr", "de.knieriem.openheadunit"],
+    "settings": ["com.android.settings"],
+}
+
+
+def media_control(action: str, device: str | None = None) -> dict[str, Any]:
+    """Send safe standard Android media/volume keyevent via ADB (never touches CAN/ECU)."""
+    key = (action or "").strip().lower()
+    keycode = MEDIA_KEYEVENTS.get(key)
+    if not keycode:
+        return {"status": "error", "error": f"Unsupported action '{action}'. Use: {sorted(MEDIA_KEYEVENTS.keys())}"}
+    devs = [device] if device else connected_devices()
+    if not devs:
+        return {"status": "not_connected", "message": "No ADB device connected."}
+    target = devs[0]
+    code, out, err = run_adb(["-s", target, "shell", "input", "keyevent", keycode])
+    return {
+        "status": "ok" if code == 0 else "error",
+        "device": target,
+        "action": key,
+        "keycode": keycode,
+        "error": err if code != 0 else "",
+    }
+
+
+def open_car_app(target: str, device: str | None = None) -> dict[str, Any]:
+    """Open an allowlisted safe app on the Neta V head unit via ADB (never disables OEM apps)."""
+    key = (target or "").strip().lower()
+    candidates = SAFE_APP_TARGETS.get(key)
+    if not candidates:
+        return {"status": "error", "error": f"Unsupported target '{target}'. Use: {sorted(SAFE_APP_TARGETS.keys())}"}
+    devs = [device] if device else connected_devices()
+    if not devs:
+        return {"status": "not_connected", "message": "No ADB device connected."}
+    adb_target = devs[0]
+    _, pkg_out, _ = run_adb(["-s", adb_target, "shell", "pm", "list", "packages"])
+    installed = {line.replace("package:", "").strip() for line in pkg_out.splitlines() if line.startswith("package:")}
+    chosen = next((p for p in candidates if p in installed), None)
+    if not chosen:
+        return {"status": "not_found", "device": adb_target, "target": key, "checked": candidates}
+    code, _, err = run_adb(["-s", adb_target, "shell", "monkey", "-p", chosen, "-c", "android.intent.category.LAUNCHER", "1"])
+    return {
+        "status": "ok" if code == 0 else "error",
+        "device": adb_target,
+        "target": key,
+        "package": chosen,
+        "error": err if code != 0 else "",
+    }
+
+
 def run_full_vehicle_check(device: str | None = None) -> dict[str, Any]:
     return {
         "connected_devices": connected_devices(),
@@ -347,6 +412,30 @@ TOOLS = [
         },
     },
     {
+        "name": "media_control",
+        "description": "Send safe standard Android media/volume keyevent (play_pause, next, previous, vol_up, vol_down, mute). Never writes CAN/ECU.",
+        "inputSchema": {
+            "type": "object",
+            "required": ["action"],
+            "properties": {
+                "action": {"type": "string", "enum": ["play_pause", "next", "previous", "vol_up", "vol_down", "mute"]},
+                "device": {"type": "string", "description": "Optional ADB serial or IP:port"},
+            },
+        },
+    },
+    {
+        "name": "open_car_app",
+        "description": "Launch an allowlisted app on the Neta V head unit (radio, music, youtube, hur, android_auto, settings).",
+        "inputSchema": {
+            "type": "object",
+            "required": ["target"],
+            "properties": {
+                "target": {"type": "string", "enum": ["radio", "music", "youtube", "hur", "android_auto", "settings"]},
+                "device": {"type": "string", "description": "Optional ADB serial or IP:port"},
+            },
+        },
+    },
+    {
         "name": "run_full_vehicle_check",
         "description": "Run all read-only ADB diagnostic checks (display, GPS, apps, launcher health) at once.",
         "inputSchema": {
@@ -363,6 +452,8 @@ DISPATCH = {
     "check_launcher_health": check_launcher_health,
     "evaluate_battery_health": evaluate_battery_health,
     "calculate_ev_efficiency": calculate_ev_efficiency,
+    "media_control": media_control,
+    "open_car_app": open_car_app,
     "run_full_vehicle_check": run_full_vehicle_check,
 }
 

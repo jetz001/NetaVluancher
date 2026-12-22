@@ -15,6 +15,9 @@ captures/
 # Local device diagnostic dumps (may contain device-specific identifiers)
 headunit_diag/
 
+# Official copyrighted Neta V reference assets (local design ref only)
+assets_ref/
+
 # OS files
 .DS_Store
 Thumbs.db

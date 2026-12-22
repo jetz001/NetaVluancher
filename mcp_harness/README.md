@@ -34,8 +34,12 @@ cd d:\DEV\NetaV\mcp_harness
 py netav_mcp_http_hub.py --port 8765 --device 10.64.22.253:5555
 ```
 
-- ใน **NetaV Launcher** → `LOG` → ตั้งค่า Endpoint URL เป็น `http://<IP_คอมของคุณ>:8765`
+- ใน **NetaV Launcher** → `LOG` → ตั้งค่า Endpoint URL เป็น `http://<IP_คอมของคุณ>:8765` (ใส่หลาย URL คั่นด้วย `,` เพื่อทำ URL fallback ได้)
 - หากต้องการป้องกันด้วย token ให้ตั้ง env var `NETAV_HUB_TOKEN` ก่อนรัน และกรอกค่าเดียวกันในช่อง API Key ของแอป (ไม่ฝัง secret ในโค้ด)
+- **ระบบ Fallback 3 ชั้น (Read-Only):**
+  1. **OpenRouter (Tool Calling):** ตั้ง `OPENROUTER_API_KEY` (และปรับลิสต์โมเดลสำรองผ่าน `OPENROUTER_MODELS=model1:free,model2:free`)
+  2. **Gemini API Fallback:** ตั้ง `GEMINI_API_KEY` (ค่าเริ่มต้น `gemini-2.5-flash-lite`, แก้ได้ผ่าน `GEMINI_MODEL`)
+  3. **Local Deterministic MCP Router:** ทำงานได้ทันทีแม้ไม่มี API Key หรือไม่มีเน็ต
 - Endpoint เสริม: `GET /health`, `GET /tools`
 
 ## รัน Unit Test

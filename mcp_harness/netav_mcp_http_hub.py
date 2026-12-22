@@ -20,6 +20,7 @@ import os
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any
 
+import llm_fallback
 import netav_mcp_server as srv
 
 DEFAULT_HOST = "0.0.0.0"
@@ -78,6 +79,37 @@ def route_prompt(prompt: str, device: str | None = None) -> tuple[str, str, dict
     if any(k in text for k in ("จอ", "display", "ความละเอียด", "android", "สเปค", "dpi", "size")):
         data = srv.check_headunit_display(target)
         return ("check_headunit_display", _summarize_display(data), data)
+
+    if any(k in text for k in ("แอร์", "hvac", "อุณหภูมิ", "พัดลม", "climate")):
+        return (
+            "hvac_info",
+            "การปรับแอร์ผ่าน MCP รอเก็บตำแหน่งปุ่มแถบแอร์จริง (160px) ด้วย uiautomator dump ในรอบต่อรถครับ (ไม่เขียน CAN/ECU)",
+            {"status": "pending_ui_map", "bar_height_px": 160},
+        )
+
+    if any(k in text for k in ("เพลงถัดไป", "เลื่อนเพลง", "next track", "next song")):
+        data = srv.media_control("next", target)
+        return ("media_control", "ข้ามไปเพลงถัดไปแล้วครับ" if data.get("status") == "ok" else data.get("message", "ส่งคำสั่งไม่ได้"), data)
+
+    if any(k in text for k in ("เพลงก่อนหน้า", "ย้อนเพลง", "prev song", "previous")):
+        data = srv.media_control("previous", target)
+        return ("media_control", "ย้อนกลับเพลงก่อนหน้าแล้วครับ" if data.get("status") == "ok" else data.get("message", "ส่งคำสั่งไม่ได้"), data)
+
+    if any(k in text for k in ("หยุดเพลง", "เล่นเพลง", "play", "pause")):
+        data = srv.media_control("play_pause", target)
+        return ("media_control", "สลับเล่น/หยุดเพลงแล้วครับ" if data.get("status") == "ok" else data.get("message", "ส่งคำสั่งไม่ได้"), data)
+
+    if any(k in text for k in ("เพิ่มเสียง", "ดังขึ้น", "volume up", "vol up")):
+        data = srv.media_control("vol_up", target)
+        return ("media_control", "เพิ่มเสียงแล้วครับ" if data.get("status") == "ok" else data.get("message", "ส่งคำสั่งไม่ได้"), data)
+
+    if any(k in text for k in ("ลดเสียง", "เบาเสียง", "volume down", "vol down")):
+        data = srv.media_control("vol_down", target)
+        return ("media_control", "ลดเสียงแล้วครับ" if data.get("status") == "ok" else data.get("message", "ส่งคำสั่งไม่ได้"), data)
+
+    if any(k in text for k in ("วิทยุ", "radio")):
+        data = srv.open_car_app("radio", target)
+        return ("open_car_app", "เปิดวิทยุ/เครื่องเล่นรถแล้วครับ" if data.get("status") == "ok" else data.get("message", "ยังไม่พบแอปวิทยุ"), data)
 
     if any(k in text for k in ("crash", "แครช", "log", "ล็อก", "พัง", "สุขภาพแอป", "health")):
         data = srv.check_launcher_health(target)
@@ -142,16 +174,64 @@ def make_handler(token: str | None, device: str | None):
                 self._send_json(400, {"error": "invalid_json", "message": str(exc)})
                 return
 
+            if self.path == "/voice":
+                audio_b64 = str(body.get("audio_base64", "")).strip()
+                mime_type = str(body.get("mime_type", "audio/mp4")).strip() or "audio/mp4"
+                gem_key = os.environ.get("GEMINI_API_KEY", "").strip()
+                gem_model = os.environ.get("GEMINI_MODEL", llm_fallback.DEFAULT_GEMINI_MODEL).strip()
+                if not audio_b64:
+                    self._send_json(400, {"error": "missing_audio", "message": "audio_base64 is required"})
+                    return
+                if not gem_key:
+                    self._send_json(
+                        200,
+                        {
+                            "status": "ok",
+                            "mode": "read_only",
+                            "provider": "local_audio_stub",
+                            "tool": "voice_received",
+                            "reply": f"รับเสียงแล้ว ({len(audio_b64)} bytes b64) — กรุณาตั้งค่า GEMINI_API_KEY บน Hub เพื่อถอดเสียงภาษาไทย",
+                            "data": {"mime_type": mime_type, "b64_length": len(audio_b64)},
+                        },
+                    )
+                    return
+                try:
+                    result = llm_fallback.call_gemini_audio(audio_b64, mime_type, gem_key, model=gem_model)
+                    self._send_json(
+                        200,
+                        {
+                            "status": "ok",
+                            "mode": "read_only",
+                            "provider": result["provider"],
+                            "tool": result["tool"],
+                            "reply": result["reply"],
+                            "data": result["data"],
+                        },
+                    )
+                except Exception as exc:
+                    self._send_json(502, {"error": "voice_api_failed", "message": str(exc)})
+                return
+
             prompt = str(body.get("prompt", ""))
-            tool_name, reply, data = route_prompt(prompt, device=device)
+            model = str(body.get("model", "")).strip() or None
+            result = llm_fallback.resolve_with_fallback(
+                prompt=prompt,
+                mcp_tools=srv.TOOLS,
+                dispatch=srv.DISPATCH,
+                local_router_fn=route_prompt,
+                device=device,
+                requested_model=model,
+            )
             self._send_json(
                 200,
                 {
                     "status": "ok",
                     "mode": "read_only",
-                    "tool": tool_name,
-                    "reply": reply,
-                    "data": data,
+                    "provider": result["provider"],
+                    "tool": result["tool"],
+                    "reply": result["reply"],
+                    "data": result["data"],
+                    "fallback_trace": result.get("fallback_trace", []),
                 },
             )
 

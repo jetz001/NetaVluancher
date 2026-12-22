@@ -263,6 +263,54 @@ class SafeLauncherPrefs(context: Context) {
         prefs.edit().putLong("maint_done_$itemId", System.currentTimeMillis()).apply()
     }
 
+    fun getMaintenanceLogs(): List<MaintenanceLogEntry> {
+        val raw = prefs.getString(KEY_MAINT_LOGS, "[]") ?: "[]"
+        return try {
+            val arr = JSONArray(raw)
+            buildList {
+                for (i in 0 until arr.length()) {
+                    val o = arr.getJSONObject(i)
+                    add(
+                        MaintenanceLogEntry(
+                            timestampMs = o.optLong("ts"),
+                            summary = o.optString("summary", ""),
+                            totalBaht = o.optDouble("total", 0.0),
+                            shopOrDiy = o.optString("shop", ""),
+                            note = o.optString("note", "")
+                        )
+                    )
+                }
+            }
+        } catch (_: Exception) {
+            emptyList()
+        }
+    }
+
+    fun addMaintenanceLog(entry: MaintenanceLogEntry) {
+        val updated = (listOf(entry) + getMaintenanceLogs()).take(40)
+        val arr = JSONArray()
+        updated.forEach { e ->
+            arr.put(
+                JSONObject().apply {
+                    put("ts", e.timestampMs)
+                    put("summary", e.summary)
+                    put("total", e.totalBaht)
+                    put("shop", e.shopOrDiy)
+                    put("note", e.note)
+                }
+            )
+        }
+        prefs.edit().putString(KEY_MAINT_LOGS, arr.toString()).apply()
+    }
+
+    data class MaintenanceLogEntry(
+        val timestampMs: Long,
+        val summary: String,
+        val totalBaht: Double,
+        val shopOrDiy: String,
+        val note: String
+    )
+
     fun maskedApiKey(): String {
         val k = apiKey
         return when {
@@ -308,6 +356,7 @@ class SafeLauncherPrefs(context: Context) {
         private const val KEY_API_KEY = "user_api_key"
         private const val KEY_WAKE_WORD_ENABLED = "wake_word_enabled"
         private const val KEY_WAKE_WORD_PHRASE = "wake_word_phrase"
+        private const val KEY_MAINT_LOGS = "maint_expense_logs_json"
 
         fun clampDimPercent(percent: Int): Int = percent.coerceIn(0, MAX_EXTRA_DIM_PERCENT)
 

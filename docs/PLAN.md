@@ -18,8 +18,8 @@ flowchart LR
 | **Phase 2** | Media Control Bar (`Prev/Play-Pause/Next`), **ELM327 Bluetooth SPP (Read-Only guard)** อ่าน `AT RV` (12V) + BCU `ms` + UDS Mode 22 parser, **MCP Harness** (`mcp_harness/netav_mcp_server.py`, 4/4 tests ผ่าน) | ✅ เสร็จแล้ว |
 | **CC Safety** | [docs/SAFETY_BOUNDARIES.md](SAFETY_BOUNDARIES.md) — เขตต้องห้ามที่ AI/โค้ดห้ามเข้า (ECU ขับขี่, CAN write, OEM Launcher/แอร์/กล้อง, API Key) | ✅ เสร็จแล้ว |
 | **Testing Gate** | เก็บผลจากจอ **Neta V จริง** (`1080×1920`, `240 dpi`, **Android 9 / API 28**, `arm64-v8a`), ปรับ **margin `12/12 dp`** (พอดี 4 แถว 16 ไอคอนไม่ทับแถบแอร์ `160 px`), ลดความสว่างจอระบบต่ำสุด **`10/255`**, ยืนยัน **ไม่มี `gps_drv`/`mnld`/`/dev/*gps*`**, **ไม่มี Native AA** (มีแค่ `net.easyconn`), **ไม่มี GMS/Google Voice**, **ไม่มี Crash** | ✅ เสร็จแล้ว (2026-12-22) |
-| **Phase 3** | แจ้งเตือนดูแลรถ & LFP Balance (มีโค้ดแล้ว), **รอจับคู่ ELM327 BT + เพิ่ม UDS Mode 22 PID เฉพาะ Neta V**, Optional Accessibility Macro (**Auto แอร์/Sport-Regen**), Optional `open-headunit` portrait adaptation | 🔄 กำลังทำ |
-| **Phase 4** | **HTTP MCP Hub (`mcp_harness/netav_mcp_http_hub.py`) + `McpHubClient.kt` + fallback คำสั่งด่วน MCP** (ใช้งานได้แล้ว), **Voice STT เปลี่ยนแนวทางหลักเป็น Online API** (Groq/OpenAI Whisper/Gemini ผ่าน `Endpoint + API Key` ที่กรอกเองในเครื่อง — เร็ว ~0.5–1.5s), เก็บ `org.woheller69.whisper` Offline เป็นสำรอง, **ปรับ UX แถวปุ่มกลาง (ถอด `โหมดขับขี่` → ขยายปุ่มใหญ่กดง่าย)**, Optional Wake-Word `"เนต้าวี"` Toggle (Default: **OFF**) | 🔄 กำลังทำ |
+| **Phase 3** | แจ้งเตือนดูแลรถ & LFP Balance (มีโค้ดแล้ว), **รอจับคู่ ELM327 BT + เพิ่ม UDS Mode 22 PID เฉพาะ Neta V**, **Auto พัดลมแอร์ Macro (Opt-in)** — เก็บพิกัดแถบแอร์ `160 px` ด้วย `uiautomator dump` + ตัวเลือกเซ็นเซอร์ **`Xiaomi Mijia LYWSD03MMC` BLE (~฿159)** หรือสูตรเวลา `"เย็นเร็ว"` (ไม่ใช้เซ็นเซอร์), Optional `open-headunit` portrait adaptation | 🔄 กำลังทำ |
+| **Phase 4** | **HTTP MCP Hub (`netav_mcp_http_hub.py`) + ระบบ Fallback 3 ชั้น (`llm_fallback.py`: OpenRouter multi-model → Gemini → Local MCP Router) + multi-URL fallback (`McpHubClient.kt`) + ปุ่มเลือกโมเดลแนะนำ 6 ตัว (`SafeDialogs.kt`)**, **MCP `media_control` & `open_car_app` allowlist** (10/10 Python tests ผ่าน), **Zen Glassmorphism UI Redesign (Hero Neta V X-Ray โฉมแท้เต็มคัน + ปุ่มไมค์ใหญ่ `VoiceRecorderHelper` ส่งเสียง `POST /voice` + ปุ่ม `Normal/Sport` ดีเลย์ 3 วิ + Slider เสียง/หรี่ไฟ + Live Trip Toggle `▶ เริ่มทริป / ■ จบทริป` แบบ Zero-Typing ดึง GPS/OBD2/แบตเครื่องอัตโนมัติ + แถบล่าง `HOME | APPS | ANALYSIS | SETTING` + หน้าวิเคราะห์รายวัน/เดือน/ปี + หน้าดูแลรถ/เช็กลิสต์ซ่อมบำรุง & จดค่าใช้จ่าย)**, **LDPlayer `1080×1509` verified**, Optional Wake-Word `"เนต้าวี"` Toggle (Default: **OFF**), แผนถัดไป: **`NetaV Companion` ฝั่งมือถือ (GPS Bridge / Voice / SOCKS5 proxy)** | 🔄 กำลังทำ |
 
 ## ผลตรวจฮาร์ดแวร์ Neta V จริง (2026-12-22)
 
@@ -31,8 +31,9 @@ flowchart LR
   - `Multi-lingual, slow` = **`61,580 ms` (61.6 วินาที)**
   - `Multi-lingual, fast` = **`20,148 ms` (20.1 วินาที)** — เร็วขึ้น 3× แต่ยังช้าเกินใช้จริงในรถ
   - **สรุปแนวทาง:** เปลี่ยนไป **อัดเสียงสั้นๆ ส่ง Online API** (กรอก API Key เองในเครื่อง) เพื่อความเร็ว **~0.5–1.5 วินาที** และแม่นภาษาไทยสูง
-- **UX Feedback จากการใช้งานจริง:** ปุ่ม **`โหมดขับขี่`** ไม่ค่อยได้ใช้และแถวกลาง 4 ปุ่มเล็กกดเล็งยากขณะขับรถ → เตรียมเอาออกและขยายปุ่มหลักให้ใหญ่ขึ้น
+- **UX Feedback จากการใช้งานจริง:** ถอดปุ่ม **`โหมดขับขี่`** ออกและขยาย 3 ปุ่มกลาง (`หรี่แสง`, `ค่าไฟ / kWh`, `Sport/Regen`) เป็น **`66dp`** กดง่ายขึ้นขณะขับรถแล้ว
 - **ความสว่างจอ:** ลด `screen_brightness` จาก `25` → **`10 / 255`** (ต่ำสุดของฮาร์ดแวร์) + ใช้ปุ่ม **Extra-Dim** (`40–80%`) เพิ่มตอนกลางคืน
+- **ฟีดแบ็กแอร์จริง & เซ็นเซอร์ (Neta V):** ปรับตัวเลขอุณหภูมิแทบไม่ค่อยเห็นผล — **การปรับระดับพัดลมแอร์** คุมความเย็น/ช้าเร็วได้ชัดเจนกว่ามาก → Phase 3 เน้น **คุมพัดลม (เบา / กลาง / แรง / เย็นเร็ว)** ผ่าน UI Macro (ไม่เขียน CAN/ECU) — ตัวเลือกเซ็นเซอร์อุณหภูมิรีเทิร์นที่เช็กราคาจริงบน Lazada TH: **`Xiaomi Mijia LYWSD03MMC` BLE (฿159–฿195, แนะนำ)** หรือ **`TEMPer` USB (฿342–฿456)**
 - **OBD2 / Bluetooth:** `NETA_E815A0006` เปิดอยู่ แต่ยังไม่ได้จับคู่กับหัวอ่าน ELM327 (`Bonded devices` ว่าง)
 
 ## สถาปัตยกรรม Phase 4 (External MCP Hub & Wake-Word)
@@ -54,5 +55,7 @@ flowchart LR
 
 - อ่านรายละเอียดเต็มที่ [docs/SAFETY_BOUNDARIES.md](SAFETY_BOUNDARIES.md)
 - **ห้าม** เขียน/ส่งคำสั่งเข้า CAN bus / ECU ขับขี่, **ห้าม** ปิด/ลบ OEM Launcher/แอร์/กล้อง, และ **ห้าม** ฝัง API Key ลงในโค้ดหรือ push ขึ้น GitHub
+- **คำเตือน Developer Mode บนจอรถ:** เมื่อเปิดโหมดผู้พัฒนาไว้ อุปกรณ์อื่นใน Wi-Fi เดียวกันอาจส่งคำสั่งผ่าน ADB ได้โดยไม่ถาม — **ห้ามต่อ Wi-Fi สาธารณะหรือ Hotspot ของคนที่ไม่รู้จัก**
+- **Assets ลิขสิทธิ์:** โฟลเดอร์ `assets_ref/` ถูกกันไว้ใน `.gitignore` แล้ว เพื่อไม่ให้ไฟล์อ้างอิงภายนอกหลุดขึ้น GitHub
 - ใช้โหมด **Coexist** (ไม่ประกาศ `CATEGORY_HOME`, ไม่ใช้ `SYSTEM_ALERT_WINDOW`, `BIND_ACCESSIBILITY_SERVICE`, `RECEIVE_BOOT_COMPLETED`, หรือ `android.uid.system` ใน Core v1–v2)
 - Wake-Word `"เนต้าวี"` ต้องเป็น **opt-in (Default: OFF)** และทำงาน **on-device** เท่านั้นก่อนตรวจเจอคำปลุก เพื่อประหยัดแบต/เน็ต Hotspot และรักษาความเป็นส่วนตัว

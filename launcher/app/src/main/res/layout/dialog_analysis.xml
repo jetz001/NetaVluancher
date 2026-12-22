@@ -1,0 +1,330 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:background="@drawable/bg_glass_dialog"
+    android:fillViewport="true">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:padding="18dp">
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:fontFamily="monospace"
+            android:letterSpacing="0.14"
+            android:text="ANALYTICS · NETA V"
+            android:textColor="@color/ev_cyan"
+            android:textSize="10sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
+            android:text="วิเคราะห์การเดินทาง &amp; ค่าใช้จ่าย"
+            android:textColor="@color/ev_text_primary"
+            android:textSize="20sp"
+            android:textStyle="bold" />
+
+        <!-- Period selector pills -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="38dp"
+            android:layout_marginTop="12dp"
+            android:orientation="horizontal">
+
+            <TextView
+                android:id="@+id/tabAnalysisDaily"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="1"
+                android:layout_marginEnd="6dp"
+                android:background="@drawable/bg_tile_emerald"
+                android:clickable="true"
+                android:focusable="true"
+                android:gravity="center"
+                android:text="รายวัน"
+                android:textColor="@color/ev_emerald"
+                android:textSize="12sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/tabAnalysisMonthly"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="1"
+                android:layout_marginEnd="6dp"
+                android:background="@drawable/bg_tile_slate"
+                android:clickable="true"
+                android:focusable="true"
+                android:gravity="center"
+                android:text="รายเดือน"
+                android:textColor="@color/ev_text_secondary"
+                android:textSize="12sp" />
+
+            <TextView
+                android:id="@+id/tabAnalysisYearly"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="1"
+                android:layout_marginEnd="6dp"
+                android:background="@drawable/bg_tile_slate"
+                android:clickable="true"
+                android:focusable="true"
+                android:gravity="center"
+                android:text="รายปี"
+                android:textColor="@color/ev_text_secondary"
+                android:textSize="12sp" />
+
+            <TextView
+                android:id="@+id/tabAnalysisAll"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="1"
+                android:background="@drawable/bg_tile_slate"
+                android:clickable="true"
+                android:focusable="true"
+                android:gravity="center"
+                android:text="ทั้งหมด"
+                android:textColor="@color/ev_text_secondary"
+                android:textSize="12sp" />
+        </LinearLayout>
+
+        <!-- 2x2 Summary KPIs -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:orientation="horizontal">
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:layout_marginEnd="6dp"
+                android:background="@drawable/bg_tile_slate"
+                android:orientation="vertical"
+                android:padding="12dp">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="ระยะทางรวม"
+                    android:textColor="@color/ev_text_muted"
+                    android:textSize="10sp" />
+
+                <TextView
+                    android:id="@+id/txtAnTotalDist"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="2dp"
+                    android:fontFeatureSettings="tnum"
+                    android:text="0.0 กม."
+                    android:textColor="@color/ev_text_primary"
+                    android:textSize="19sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/txtAnTripCount"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="0 ทริป"
+                    android:textColor="@color/ev_text_secondary"
+                    android:textSize="11sp" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:background="@drawable/bg_tile_slate"
+                android:orientation="vertical"
+                android:padding="12dp">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="อัตราสิ้นเปลืองเฉลี่ย"
+                    android:textColor="@color/ev_text_muted"
+                    android:textSize="10sp" />
+
+                <TextView
+                    android:id="@+id/txtAnAvgEff"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="2dp"
+                    android:fontFeatureSettings="tnum"
+                    android:text="--"
+                    android:textColor="@color/ev_emerald"
+                    android:textSize="19sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/txtAnKwh100"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="-- kWh/100 กม."
+                    android:textColor="@color/ev_text_secondary"
+                    android:textSize="11sp" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:orientation="horizontal">
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:layout_marginEnd="6dp"
+                android:background="@drawable/bg_tile_slate"
+                android:orientation="vertical"
+                android:padding="12dp">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="ค่าไฟรวม / เฉลี่ย"
+                    android:textColor="@color/ev_text_muted"
+                    android:textSize="10sp" />
+
+                <TextView
+                    android:id="@+id/txtAnEnergyCost"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="2dp"
+                    android:fontFeatureSettings="tnum"
+                    android:text="0 ฿"
+                    android:textColor="@color/ev_cyan"
+                    android:textSize="19sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/txtAnCostPerKm"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="-- ฿/กม."
+                    android:textColor="@color/ev_text_secondary"
+                    android:textSize="11sp" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:background="@drawable/bg_tile_slate"
+                android:orientation="vertical"
+                android:padding="12dp">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="ค่าซ่อมบำรุงสะสม"
+                    android:textColor="@color/ev_text_muted"
+                    android:textSize="10sp" />
+
+                <TextView
+                    android:id="@+id/txtAnMaintCost"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="2dp"
+                    android:fontFeatureSettings="tnum"
+                    android:text="0 ฿"
+                    android:textColor="@color/ev_amber"
+                    android:textSize="19sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/txtAnTrueTotal"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="รวมทั้งหมด 0 ฿"
+                    android:textColor="@color/ev_text_secondary"
+                    android:textSize="11sp" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <!-- Smart EV Insights -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:background="@drawable/bg_card_slate"
+            android:orientation="vertical"
+            android:padding="12dp">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="วิเคราะห์เพิ่มเติม (ประมาณการจากข้อมูลจริงของคุณ)"
+                android:textColor="@color/ev_emerald"
+                android:textSize="11sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/txtAnInsights"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:text="บันทึกทริปและ % แบตที่ใช้เพื่อคำนวณระยะวิ่งจริงและเทียบค่าน้ำมันที่ประหยัดได้"
+                android:textColor="@color/ev_text_secondary"
+                android:textSize="12sp" />
+        </LinearLayout>
+
+        <!-- Breakdown List -->
+        <TextView
+            android:id="@+id/txtAnBreakdownTitle"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:text="สรุปแยกรายวัน"
+            android:textColor="@color/ev_text_secondary"
+            android:textSize="12sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/txtAnBreakdownList"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:background="@drawable/bg_card_slate"
+            android:fontFamily="monospace"
+            android:padding="12dp"
+            android:text="ยังไม่มีข้อมูลทริปหรือค่าซ่อมบำรุง"
+            android:textColor="@color/ev_text_primary"
+            android:textSize="12sp" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:orientation="horizontal">
+
+            <Button
+                android:id="@+id/btnAnOpenMaint"
+                android:layout_width="0dp"
+                android:layout_height="42dp"
+                android:layout_weight="1"
+                android:layout_marginEnd="6dp"
+                android:background="@drawable/bg_tile_slate"
+                android:text="ดูแลรถ / ซ่อม"
+                android:textColor="@color/ev_emerald" />
+
+            <Button
+                android:id="@+id/btnAnClose"
+                android:layout_width="0dp"
+                android:layout_height="42dp"
+                android:layout_weight="1"
+                android:background="@drawable/bg_tile_slate"
+                android:text="ปิด"
+                android:textColor="@color/ev_cyan" />
+        </LinearLayout>
+    </LinearLayout>
+</ScrollView>

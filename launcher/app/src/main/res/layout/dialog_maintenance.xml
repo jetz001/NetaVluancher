@@ -1,0 +1,259 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:background="@drawable/bg_glass_dialog"
+    android:fillViewport="true">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:padding="18dp">
+
+        <!-- Header -->
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:fontFamily="monospace"
+            android:letterSpacing="0.14"
+            android:text="MAINTENANCE · NETA V"
+            android:textColor="@color/ev_text_muted"
+            android:textSize="10sp" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
+            android:text="ดูแลรถ &amp; บันทึกซ่อมบำรุง"
+            android:textColor="@color/ev_text_primary"
+            android:textSize="20sp"
+            android:textStyle="bold" />
+
+        <!-- Section 1: Routine reminders -->
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:text="รอบเช็กระยะ &amp; LFP Balance (แตะเพื่อบันทึกทำแล้ววันนี้)"
+            android:textColor="@color/ev_cyan"
+            android:textSize="12sp"
+            android:textStyle="bold" />
+
+        <LinearLayout
+            android:id="@+id/maintRemindersContainer"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:orientation="vertical" />
+
+        <View
+            android:layout_width="match_parent"
+            android:layout_height="1dp"
+            android:layout_marginTop="14dp"
+            android:layout_marginBottom="12dp"
+            android:background="#26FFFFFF" />
+
+        <!-- Section 2: Checklist & Expense Logger (competitor-inspired, 100% local) -->
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="เช็กลิสต์งานซ่อม / เปลี่ยนอะไหล่"
+            android:textColor="@color/ev_emerald"
+            android:textSize="12sp"
+            android:textStyle="bold" />
+
+        <!-- Category: Chassis / Brake -->
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:text="ช่วงล่าง &amp; เบรก"
+            android:textColor="@color/ev_text_secondary"
+            android:textSize="11sp"
+            android:textStyle="bold" />
+
+        <CheckBox android:id="@+id/chkSusp" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="ตรวจช่วงล่าง" android:textColor="@color/ev_text_primary" android:textSize="13sp" android:buttonTint="@color/ev_emerald" />
+        <CheckBox android:id="@+id/chkBrake" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="ตรวจผ้าเบรก + ล้างคาลิปเปอร์" android:textColor="@color/ev_text_primary" android:textSize="13sp" android:buttonTint="@color/ev_emerald" />
+        <CheckBox android:id="@+id/chkTire" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="เปลี่ยนยาง / สลับยาง (ตามสภาพ)" android:textColor="@color/ev_text_primary" android:textSize="13sp" android:buttonTint="@color/ev_emerald" />
+        <CheckBox android:id="@+id/chkWiper" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="ใบปัดน้ำฝน" android:textColor="@color/ev_text_primary" android:textSize="13sp" android:buttonTint="@color/ev_emerald" />
+
+        <!-- Category: A/C -->
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:text="ระบบปรับอากาศ"
+            android:textColor="@color/ev_text_secondary"
+            android:textSize="11sp"
+            android:textStyle="bold" />
+
+        <CheckBox android:id="@+id/chkAcCheck" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="ตรวจระบบแอร์ &amp; กรองแอร์" android:textColor="@color/ev_text_primary" android:textSize="13sp" android:buttonTint="@color/ev_emerald" />
+        <CheckBox android:id="@+id/chkCondenser" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="ล้างแผงคอนเดนเซอร์หน้ารถ" android:textColor="@color/ev_text_primary" android:textSize="13sp" android:buttonTint="@color/ev_emerald" />
+        <CheckBox android:id="@+id/chkEvap" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="ล้างตู้แอร์ + ท่อน้ำทิ้ง" android:textColor="@color/ev_text_primary" android:textSize="13sp" android:buttonTint="@color/ev_emerald" />
+
+        <!-- Category: Battery & Charge -->
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:text="แบต &amp; ปลั๊กชาร์จ"
+            android:textColor="@color/ev_text_secondary"
+            android:textSize="11sp"
+            android:textStyle="bold" />
+
+        <CheckBox android:id="@+id/chk12vCheck" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="ตรวจแบต 12V" android:textColor="@color/ev_text_primary" android:textSize="13sp" android:buttonTint="@color/ev_emerald" />
+        <CheckBox android:id="@+id/chk12vReplace" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="เปลี่ยนแบต 12V (ตามสภาพ)" android:textColor="@color/ev_text_primary" android:textSize="13sp" android:buttonTint="@color/ev_emerald" />
+        <CheckBox android:id="@+id/chkChargePort" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="ทำความสะอาดพอร์ตชาร์จ + ตรวจสายชาร์จ" android:textColor="@color/ev_text_primary" android:textSize="13sp" android:buttonTint="@color/ev_emerald" />
+        <CheckBox android:id="@+id/chkHvUnderbody" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="ตรวจใต้ท้องแบต + สายไฟแรงสูง" android:textColor="@color/ev_text_primary" android:textSize="13sp" android:buttonTint="@color/ev_emerald" />
+        <CheckBox android:id="@+id/chkLfpBalance" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="ชาร์จเต็ม 100% (ปรับเทียบแบต LFP)" android:textColor="@color/ev_text_primary" android:textSize="13sp" android:buttonTint="@color/ev_emerald" />
+
+        <!-- Custom item + quick chips -->
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:text="อื่นๆ (พิมพ์เอง / แตะแท็กด่วน)"
+            android:textColor="@color/ev_cyan"
+            android:textSize="11sp"
+            android:textStyle="bold" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:orientation="horizontal">
+
+            <TextView android:id="@+id/chipHeadlight" android:layout_width="wrap_content" android:layout_height="30dp" android:layout_marginEnd="6dp" android:background="@drawable/bg_tile_slate" android:gravity="center" android:paddingStart="10dp" android:paddingEnd="10dp" android:text="ไฟหน้า" android:textColor="@color/ev_text_primary" android:textSize="11sp" android:clickable="true" android:focusable="true" />
+            <TextView android:id="@+id/chipBulb" android:layout_width="wrap_content" android:layout_height="30dp" android:layout_marginEnd="6dp" android:background="@drawable/bg_tile_slate" android:gravity="center" android:paddingStart="10dp" android:paddingEnd="10dp" android:text="หลอดไฟ" android:textColor="@color/ev_text_primary" android:textSize="11sp" android:clickable="true" android:focusable="true" />
+            <TextView android:id="@+id/chipShock" android:layout_width="wrap_content" android:layout_height="30dp" android:layout_marginEnd="6dp" android:background="@drawable/bg_tile_slate" android:gravity="center" android:paddingStart="10dp" android:paddingEnd="10dp" android:text="โช้คอัพ" android:textColor="@color/ev_text_primary" android:textSize="11sp" android:clickable="true" android:focusable="true" />
+            <TextView android:id="@+id/chipBallJoint" android:layout_width="wrap_content" android:layout_height="30dp" android:layout_marginEnd="6dp" android:background="@drawable/bg_tile_slate" android:gravity="center" android:paddingStart="10dp" android:paddingEnd="10dp" android:text="ลูกหมาก" android:textColor="@color/ev_text_primary" android:textSize="11sp" android:clickable="true" android:focusable="true" />
+            <TextView android:id="@+id/chipPad" android:layout_width="wrap_content" android:layout_height="30dp" android:background="@drawable/bg_tile_slate" android:gravity="center" android:paddingStart="10dp" android:paddingEnd="10dp" android:text="ผ้าเบรก" android:textColor="@color/ev_text_primary" android:textSize="11sp" android:clickable="true" android:focusable="true" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:orientation="horizontal">
+
+            <EditText
+                android:id="@+id/edtMaintCustomItem"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1.5"
+                android:layout_marginEnd="6dp"
+                android:hint="รายการ / อะไหล่"
+                android:singleLine="true"
+                android:textColor="@color/ev_text_primary"
+                android:textColorHint="@color/ev_text_muted"
+                android:textSize="13sp" />
+
+            <EditText
+                android:id="@+id/edtMaintPartCost"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:hint="ราคา ฿"
+                android:inputType="numberDecimal"
+                android:singleLine="true"
+                android:textColor="@color/ev_text_primary"
+                android:textColorHint="@color/ev_text_muted"
+                android:textSize="13sp" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:orientation="horizontal">
+
+            <EditText
+                android:id="@+id/edtMaintLaborCost"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:layout_marginEnd="6dp"
+                android:hint="ค่าแรง ฿ (ถ้ามี)"
+                android:inputType="numberDecimal"
+                android:singleLine="true"
+                android:textColor="@color/ev_text_primary"
+                android:textColorHint="@color/ev_text_muted"
+                android:textSize="13sp" />
+
+            <EditText
+                android:id="@+id/edtMaintShop"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1.3"
+                android:hint="ทำเอง / ชื่อร้าน"
+                android:singleLine="true"
+                android:textColor="@color/ev_text_primary"
+                android:textColorHint="@color/ev_text_muted"
+                android:textSize="13sp" />
+        </LinearLayout>
+
+        <EditText
+            android:id="@+id/edtMaintNote"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:hint="หมายเหตุเพิ่มเติม"
+            android:singleLine="true"
+            android:textColor="@color/ev_text_primary"
+            android:textColorHint="@color/ev_text_muted"
+            android:textSize="13sp" />
+
+        <TextView
+            android:id="@+id/txtMaintTotalCost"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:fontFamily="monospace"
+            android:gravity="end"
+            android:text="รวม 0 ฿"
+            android:textColor="@color/ev_emerald"
+            android:textSize="14sp"
+            android:textStyle="bold" />
+
+        <Button
+            android:id="@+id/btnSaveMaintLog"
+            android:layout_width="match_parent"
+            android:layout_height="44dp"
+            android:layout_marginTop="8dp"
+            android:background="@drawable/bg_tile_emerald"
+            android:text="บันทึกเช็กลิสต์ &amp; ค่าใช้จ่าย"
+            android:textColor="@color/ev_emerald"
+            android:textStyle="bold" />
+
+        <!-- Recent History -->
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="14dp"
+            android:text="ประวัติล่าสุด"
+            android:textColor="@color/ev_text_secondary"
+            android:textSize="11sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/txtMaintHistory"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:background="@drawable/bg_card_slate"
+            android:padding="10dp"
+            android:text="ยังไม่มีประวัติการซ่อม/ดูแลรถ"
+            android:textColor="@color/ev_text_secondary"
+            android:textSize="12sp" />
+
+        <Button
+            android:id="@+id/btnCloseMaintDialog"
+            android:layout_width="match_parent"
+            android:layout_height="42dp"
+            android:layout_marginTop="12dp"
+            android:background="@drawable/bg_tile_slate"
+            android:text="ปิด"
+            android:textColor="@color/ev_cyan" />
+    </LinearLayout>
+</ScrollView>
