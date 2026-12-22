@@ -422,7 +422,66 @@ class MainActivity : AppCompatActivity() {
             startActivityForResult(intent, REQ_VOICE)
         } catch (e: Exception) {
             CrashLogger.warn(this, "Speech recognizer unavailable", e)
-            Toast.makeText(this, "จอนี้ยังไม่มี Speech-to-Text engine (Google Voice)", Toast.LENGTH_LONG).show()
+            showTextCommandDialog()
+        }
+    }
+
+    private fun showTextCommandDialog() {
+        val quickLabels = arrayOf(
+            "เช็ครถทั้งหมด (MCP)",
+            "เช็คสุขภาพแอป (MCP)",
+            "สเปคจอ (MCP)",
+            "เช็คจีพีเอส (MCP)",
+            "พิมพ์คำสั่งเอง..."
+        )
+        android.app.AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+            .setTitle("คำสั่งด่วน / MCP Hub")
+            .setItems(quickLabels) { _, which ->
+                when (which) {
+                    0 -> sendToMcpHub("เช็ครถทั้งหมด")
+                    1 -> sendToMcpHub("เช็คสุขภาพแอป")
+                    2 -> sendToMcpHub("สเปคจอ")
+                    3 -> sendToMcpHub("เช็คจีพีเอส")
+                    4 -> {
+                        val input = android.widget.EditText(this).apply {
+                            hint = "เช่น แผนที่ / เช็คแบต / เช็ครถทั้งหมด"
+                        }
+                        android.app.AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+                            .setTitle("พิมพ์คำสั่ง")
+                            .setView(input)
+                            .setPositiveButton("ส่ง") { _, _ ->
+                                val txt = input.text?.toString()?.trim().orEmpty()
+                                if (txt.isNotEmpty()) handleVoiceCommand(txt)
+                            }
+                            .setNegativeButton("ยกเลิก", null)
+                            .show()
+                    }
+                }
+            }
+            .setNegativeButton("ปิด", null)
+            .show()
+    }
+
+    private fun sendToMcpHub(prompt: String) {
+        if (prefs.apiBaseUrl.isBlank()) {
+            Toast.makeText(this, "ยังไม่ได้ตั้งค่า MCP Endpoint (กด LOG → ตั้งค่า API Key)", Toast.LENGTH_LONG).show()
+            return
+        }
+        Toast.makeText(this, "กำลังส่งไป MCP Hub: \"$prompt\"", Toast.LENGTH_SHORT).show()
+        McpHubClient.sendQuery(
+            baseUrl = prefs.apiBaseUrl,
+            apiKey = prefs.apiKey,
+            model = prefs.apiModel,
+            prompt = prompt
+        ) { ok, reply ->
+            runOnUiThread {
+                CrashLogger.info(this, "MCP Hub ok=$ok")
+                android.app.AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+                    .setTitle(if (ok) "คำตอบจาก MCP Hub" else "MCP Hub")
+                    .setMessage(reply)
+                    .setPositiveButton("ปิด", null)
+                    .show()
+            }
         }
     }
 
@@ -458,22 +517,7 @@ class MainActivity : AppCompatActivity() {
             VoiceAction.MEDIA_PREV -> MediaControlHelper.sendPrevious(this)
             VoiceAction.UNKNOWN -> {
                 if (prefs.apiBaseUrl.isNotBlank()) {
-                    Toast.makeText(this, "กำลังส่งไป MCP Hub: \"$spoken\"", Toast.LENGTH_SHORT).show()
-                    McpHubClient.sendQuery(
-                        baseUrl = prefs.apiBaseUrl,
-                        apiKey = prefs.apiKey,
-                        model = prefs.apiModel,
-                        prompt = spoken
-                    ) { ok, reply ->
-                        runOnUiThread {
-                            CrashLogger.info(this, "MCP Hub ok=$ok")
-                            android.app.AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
-                                .setTitle(if (ok) "คำตอบจาก MCP Hub" else "MCP Hub")
-                                .setMessage(reply)
-                                .setPositiveButton("ปิด", null)
-                                .show()
-                        }
-                    }
+                    sendToMcpHub(spoken)
                 } else {
                     Toast.makeText(this, "แปลงเสียงได้: \"$spoken\"", Toast.LENGTH_LONG).show()
                 }

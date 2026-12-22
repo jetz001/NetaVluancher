@@ -11,10 +11,12 @@ from __future__ import annotations
 
 import json
 import math
+import os
 import re
 import shutil
 import subprocess
 import sys
+from pathlib import Path
 from typing import Any
 
 SERVER_NAME = "netav-vehicle-harness"
@@ -31,7 +33,21 @@ KNOWN_APPS = {
 
 
 def find_adb() -> str | None:
-    return shutil.which("adb")
+    adb = shutil.which("adb")
+    if adb:
+        return adb
+    candidates: list[Path] = []
+    for env_key in ("ANDROID_HOME", "ANDROID_SDK_ROOT"):
+        root = os.environ.get(env_key)
+        if root:
+            candidates.append(Path(root) / "platform-tools" / ("adb.exe" if os.name == "nt" else "adb"))
+    local_app_data = os.environ.get("LOCALAPPDATA")
+    if local_app_data:
+        candidates.append(Path(local_app_data) / "Android" / "Sdk" / "platform-tools" / "adb.exe")
+    for path in candidates:
+        if path.is_file():
+            return str(path)
+    return None
 
 
 def run_adb(args: list[str], timeout: int = 10) -> tuple[int, str, str]:

@@ -27,6 +27,17 @@ MCP server แบบ **Pure Python stdlib** (ไม่ต้อง `pip install`
 }
 ```
 
+## รัน HTTP MCP Hub (สำหรับ NetaV Launcher บนจอรถ)
+
+```powershell
+cd d:\DEV\NetaV\mcp_harness
+py netav_mcp_http_hub.py --port 8765 --device 10.64.22.253:5555
+```
+
+- ใน **NetaV Launcher** → `LOG` → ตั้งค่า Endpoint URL เป็น `http://<IP_คอมของคุณ>:8765`
+- หากต้องการป้องกันด้วย token ให้ตั้ง env var `NETAV_HUB_TOKEN` ก่อนรัน และกรอกค่าเดียวกันในช่อง API Key ของแอป (ไม่ฝัง secret ในโค้ด)
+- Endpoint เสริม: `GET /health`, `GET /tools`
+
 ## รัน Unit Test
 
 ```powershell

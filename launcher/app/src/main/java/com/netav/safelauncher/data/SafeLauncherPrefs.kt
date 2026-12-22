@@ -274,8 +274,8 @@ class SafeLauncherPrefs(context: Context) {
 
     companion object {
         const val PREFS_NAME = "netav_safe_launcher_prefs"
-        const val DEFAULT_MARGIN_TOP_DP = 16
-        const val DEFAULT_MARGIN_BOTTOM_DP = 96
+        const val DEFAULT_MARGIN_TOP_DP = 12
+        const val DEFAULT_MARGIN_BOTTOM_DP = 12
         const val DEFAULT_MARGIN_SIDE_DP = 12
         const val DEFAULT_GRID_COLUMNS = 4
         const val DEFAULT_BATTERY_CAPACITY_KWH = 38.5

@@ -1,6 +1,8 @@
 import json
 import unittest
+from unittest.mock import patch
 
+import netav_mcp_http_hub as hub
 import netav_mcp_server as srv
 
 
@@ -50,6 +52,33 @@ class NetaVMcpHarnessTest(unittest.TestCase):
         )
         data = json.loads(resp["result"]["content"][0]["text"])
         self.assertEqual(data["status"], "ok")
+
+    def test_hub_route_prompt_gps(self):
+        with patch.object(
+            srv,
+            "check_gps_status",
+            return_value={"status": "warning", "verdict": "provider_present_waiting_fix"},
+        ):
+            tool_name, reply, _ = hub.route_prompt("เช็คจีพีเอสหน่อย")
+            self.assertEqual(tool_name, "check_gps_status")
+            self.assertIn("GPS", reply)
+
+    def test_hub_route_prompt_display(self):
+        with patch.object(
+            srv,
+            "check_headunit_display",
+            return_value={
+                "status": "ok",
+                "android_release": "9",
+                "sdk": "28",
+                "wm_size": "Physical size: 1080x1920",
+                "wm_density": "Physical density: 240",
+                "cpu_abi": "arm64-v8a",
+            },
+        ):
+            tool_name, reply, _ = hub.route_prompt("ความละเอียดจอเท่าไร")
+            self.assertEqual(tool_name, "check_headunit_display")
+            self.assertIn("1080x1920", reply)
 
 
 if __name__ == "__main__":
