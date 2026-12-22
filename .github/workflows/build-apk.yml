@@ -1,0 +1,63 @@
+name: Build NetaV Launcher APK
+
+on:
+  push:
+    branches: [ main ]
+    paths:
+      - "launcher/**"
+      - ".github/workflows/build-apk.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-release:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Ensure gradlew is executable
+        run: chmod +x launcher/gradlew
+
+      - name: Run Manifest safety check
+        run: |
+          if grep -E "android\.intent\.category\.HOME|SYSTEM_ALERT_WINDOW|BIND_ACCESSIBILITY_SERVICE|RECEIVE_BOOT_COMPLETED|android\.uid\.system" launcher/app/src/main/AndroidManifest.xml | grep -v "<!--" | grep -v " - No "; then
+            echo "ERROR: Forbidden permission or HOME intent detected in AndroidManifest.xml"
+            exit 1
+          fi
+          echo "PASS: Manifest safety check clean."
+
+      - name: Run unit tests & build debug APK
+        working-directory: launcher
+        run: ./gradlew testDebugUnitTest assembleDebug --no-daemon
+
+      - name: Upload workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: netav-launcher-debug-apk
+          path: launcher/app/build/outputs/apk/debug/app-debug.apk
+
+      - name: Publish to permanent "latest" Release link
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: latest
+          name: "NetaV Launcher (Latest Build)"
+          body: |
+            อัปเดตอัตโนมัติจาก `main` ทุกครั้งที่ push โค้ดใน `launcher/`
+            - Direct download (ลิงก์เดิมตลอด): `app-debug.apk`
+            - Commit: `${{ github.sha }}`
+          files: launcher/app/build/outputs/apk/debug/app-debug.apk
+          prerelease: true
+          make_latest: "true"

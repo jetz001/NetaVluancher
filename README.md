@@ -46,6 +46,11 @@ d:\DEV\NetaV\
 └── launcher/                       # Android Gradle Project (Kotlin + XML Views, minSdk 26, targetSdk 29)
 ```
 
+## ดาวน์โหลด APK ล่าสุด (ลิงก์เดิมตลอด)
+
+- **Latest APK:** `https://github.com/jetz001/NetaVluancher/releases/download/latest/app-debug.apk`
+  *(อัปเดตอัตโนมัติผ่าน GitHub Actions ทุกครั้งที่ push โค้ดใน `launcher/`)*
+
 ## การ Build & ติดตั้ง
 
 ```powershell
