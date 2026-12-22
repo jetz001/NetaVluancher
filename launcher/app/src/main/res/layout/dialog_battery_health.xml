@@ -16,6 +16,13 @@
             android:layout_height="wrap_content"
             android:text="เปิด Car Scanner ELM OBD2 (โปรไฟล์ NETA V)" />
 
+        <Button
+            android:id="@+id/btnReadElm327"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:text="อ่านค่า ELM327 Bluetooth (12V AT RV + BCU ms • Read-Only)" />
+
         <TextView
             android:id="@+id/txtPackBanner"
             android:layout_width="match_parent"

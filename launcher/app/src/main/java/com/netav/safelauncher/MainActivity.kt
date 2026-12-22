@@ -23,6 +23,7 @@ import com.netav.safelauncher.util.BatteryHealthEvaluator
 import com.netav.safelauncher.util.CrashLogger
 import com.netav.safelauncher.util.GpsSnapshot
 import com.netav.safelauncher.util.GpsSpeedHelper
+import com.netav.safelauncher.util.MediaControlHelper
 import java.util.Locale
 
 class MainActivity : AppCompatActivity() {
@@ -255,6 +256,16 @@ class MainActivity : AppCompatActivity() {
 
         findViewById<View>(R.id.btnLogs).setOnClickListener {
             SafeDialogs.showLogsDialog(this)
+        }
+
+        findViewById<View>(R.id.btnMediaPrev).setOnClickListener {
+            MediaControlHelper.sendPrevious(this)
+        }
+        findViewById<View>(R.id.btnMediaPlayPause).setOnClickListener {
+            MediaControlHelper.sendPlayPause(this)
+        }
+        findViewById<View>(R.id.btnMediaNext).setOnClickListener {
+            MediaControlHelper.sendNext(this)
         }
     }
 

@@ -15,6 +15,7 @@ import android.widget.Spinner
 import android.widget.TextView
 import android.widget.Toast
 import com.netav.safelauncher.R
+import com.netav.safelauncher.obd.Elm327BluetoothClient
 import com.netav.safelauncher.data.AppInfo
 import com.netav.safelauncher.data.AppRepository
 import com.netav.safelauncher.data.BatteryHealthRecord
@@ -327,6 +328,7 @@ object SafeDialogs {
     ) {
         val view = LayoutInflater.from(context).inflate(R.layout.dialog_battery_health, null)
         val btnCarScanner = view.findViewById<Button>(R.id.btnOpenCarScanner)
+        val btnReadElm = view.findViewById<Button>(R.id.btnReadElm327)
         val txtPackBanner = view.findViewById<TextView>(R.id.txtPackBanner)
         val matrixView = view.findViewById<BatteryCellMatrixView>(R.id.cellMatrixView)
         val txtSelectedCell = view.findViewById<TextView>(R.id.txtSelectedCell)
@@ -405,6 +407,45 @@ object SafeDialogs {
                 pkg,
                 "ยังไม่พบแอป Car Scanner ELM OBD2 ในเครื่อง (เลือกติดตั้งเพื่อใช้โปรไฟล์ NETA V / Aya)"
             )
+        }
+
+        btnReadElm.setOnClickListener {
+            val client = Elm327BluetoothClient(context)
+            val devices = client.listPairedDevices()
+            if (devices.isEmpty()) {
+                client.release()
+                Toast.makeText(
+                    context,
+                    "ไม่พบ ELM327 ที่จับคู่ Bluetooth — ไปจับคู่ใน Settings ก่อน",
+                    Toast.LENGTH_LONG
+                ).show()
+                return@setOnClickListener
+            }
+            val names = devices.map { "${it.name ?: "BT Device"} (${it.address})" }.toTypedArray()
+            AlertDialog.Builder(context, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+                .setTitle("เลือกหัวอ่าน ELM327 (Read-Only)")
+                .setItems(names) { _, which ->
+                    val target = devices[which]
+                    Toast.makeText(context, "กำลังอ่านค่าจาก ${target.name ?: target.address}...", Toast.LENGTH_SHORT).show()
+                    client.readSnapshotOnce(target.address) { snap ->
+                        (context as? android.app.Activity)?.runOnUiThread {
+                            if (snap.connected) {
+                                snap.aux12vVoltage?.let { edt12v.setText(String.format(Locale.US, "%.2f", it)) }
+                                snap.bcuLatencyMs?.let { edtBcu.setText(it.toString()) }
+                                Toast.makeText(
+                                    context,
+                                    "อ่านสำเร็จ: 12V=${snap.aux12vVoltage ?: "--"}V | latency=${snap.bcuLatencyMs ?: "--"}ms",
+                                    Toast.LENGTH_LONG
+                                ).show()
+                            } else {
+                                Toast.makeText(context, snap.statusMessage, Toast.LENGTH_LONG).show()
+                            }
+                            client.release()
+                        } ?: client.release()
+                    }
+                }
+                .setNegativeButton("ยกเลิก") { _, _ -> client.release() }
+                .show()
         }
 
         btnSample.setOnClickListener {

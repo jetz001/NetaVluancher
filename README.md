@@ -62,6 +62,6 @@ adb install -r app\build\outputs\apk\debug\app-debug.apk
 
 ## Roadmap
 
-- **Phase 1 (Done):** Coexist Safe Launcher + EV Cockpit UI + Extra-Dim + GPS Test + EV Efficiency & Tariff + 112-Cell Battery Visual + Diagnostics Script
-- **Phase 2 (Planned):** MediaSession Control Bar + ELM327 Bluetooth (SPP, Read-Only) อ่าน `AT RV` (12V), BCU latency (`ms`), และ UDS Mode 22 Custom PID
+- **Phase 1 (Done):** Coexist Safe Launcher + Kestrel-65 EV Cockpit UI + Extra-Dim + GPS Test + EV Efficiency & Tariff + 112-Cell Battery Visual + Diagnostics Script
+- **Phase 2 (Drafted & Built):** Compact Media Control Bar (`AudioManager.dispatchMediaKeyEvent`) + ELM327 Bluetooth (SPP, Read-Only guard) อ่าน `AT RV` (12V), BCU latency (`ms`), และ parser โครง UDS Mode 22 Custom PID
 - **Phase 3 (Opt-in):** Accessibility Macro (Auto Fan/AC, Sport/Regen) และ optional `open-headunit` portrait adaptation

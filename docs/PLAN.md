@@ -44,9 +44,9 @@ flowchart TD
 - **EV Efficiency & Tariff:** เรทค่าไฟบ้านปกติ / TOU Off-Peak / ตู้ DC / กำหนดเอง, ความจุแบต default `38.5 kWh`, สลับหน่วย `km/kWh`, `kWh/km`, `kWh/100km`, `Wh/km`, และ `บาท/กม.`
 - **Battery Health & BCU:** ประเมินแรงดัน 12V, HV SOH %, Delta mV, BCU latency (ms), Cell Matrix 112 เซลล์ (วาง CSV / โหมด `[ตัวอย่าง]`), และปุ่มลัดเปิด `Car Scanner ELM OBD2`
 
-### Phase 2: Extensions (ถัดไป)
-- **MediaSession Control Bar:** ควบคุมเพลง Play/Pause/Prev/Next ผ่าน `NotificationListenerService` (optional)
-- **ELM327 Bluetooth (SPP, Read-Only):** ดึง `AT RV` (12V), BCU response latency (`ms`), และ UDS Mode 22 Custom PID ส่งค่าเข้าโมดูล `EfficiencyCalculator` และ `BatteryCellMatrixView` อัตโนมัติ
+### Phase 2: Extensions (ดราฟและ Build แล้ว — รอทดสอบกับรถจริง)
+- **Media Control Bar (`MediaControlHelper.kt`):** ปุ่ม `Prev / Play-Pause / Next` ผ่าน `AudioManager.dispatchMediaKeyEvent` (ไม่ต้องขอ `NotificationListenerService`)
+- **ELM327 Bluetooth (SPP, Read-Only) (`Elm327BluetoothClient.kt`, `Elm327Parser.kt`):** ดึง `AT RV` (12V), วัด response latency (`ms`), มี read-only guard บล็อกคำสั่งเขียน/รีเซ็ต และ parser UDS Mode 22 พร้อม unit tests (`Elm327ParserTest.kt`)
 
 ### Phase 3: Experimental / Opt-in (หลังเฟส 1–2 นิ่งบนรถจริง)
 - **Accessibility Macro (เปิด-ปิดได้):** Auto Fan/AC ตามเวลา และ Sport/Normal + Regen Level
