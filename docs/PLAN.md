@@ -19,7 +19,7 @@ flowchart LR
 | **CC Safety** | [docs/SAFETY_BOUNDARIES.md](SAFETY_BOUNDARIES.md) — เขตต้องห้ามที่ AI/โค้ดห้ามเข้า (ECU ขับขี่, CAN write, OEM Launcher/แอร์/กล้อง, API Key) | ✅ เสร็จแล้ว |
 | **Testing Gate** | เก็บผลจากจอ **Neta V จริง** (`1080×1920`, `240 dpi`, **Android 9 / API 28**, `arm64-v8a`), ปรับ **margin `12/12 dp`** (พอดี 4 แถว 16 ไอคอนไม่ทับแถบแอร์ `160 px`), ลดความสว่างจอระบบต่ำสุด **`10/255`**, ยืนยัน **ไม่มี `gps_drv`/`mnld`/`/dev/*gps*`**, **ไม่มี Native AA** (มีแค่ `net.easyconn`), **ไม่มี GMS/Google Voice**, **ไม่มี Crash** | ✅ เสร็จแล้ว (2026-12-22) |
 | **Phase 3** | แจ้งเตือนดูแลรถ & LFP Balance (มีโค้ดแล้ว), **รอจับคู่ ELM327 BT + เพิ่ม UDS Mode 22 PID เฉพาะ Neta V**, Optional Accessibility Macro (**Auto แอร์/Sport-Regen**), Optional `open-headunit` portrait adaptation | 🔄 กำลังทำ |
-| **Phase 4** | **HTTP MCP Hub (`mcp_harness/netav_mcp_http_hub.py`) + `McpHubClient.kt` + fallback คำสั่งด่วน MCP** (ใช้งานได้แล้ว), **Whisper Offline STT (`org.woheller69.whisper`, ไทย `th-TH`, ไม่ใช้ GMS)** ติดตั้งลงรถแล้ว *(รอโหลดโมเดล Multilingual ครั้งแรก)*, Optional Wake-Word `"เนต้าวี"` Toggle (Default: **OFF**) | 🔄 กำลังทำ |
+| **Phase 4** | **HTTP MCP Hub (`mcp_harness/netav_mcp_http_hub.py`) + `McpHubClient.kt` + fallback คำสั่งด่วน MCP** (ใช้งานได้แล้ว), **Voice STT เปลี่ยนแนวทางหลักเป็น Online API** (Groq/OpenAI Whisper/Gemini ผ่าน `Endpoint + API Key` ที่กรอกเองในเครื่อง — เร็ว ~0.5–1.5s), เก็บ `org.woheller69.whisper` Offline เป็นสำรอง, **ปรับ UX แถวปุ่มกลาง (ถอด `โหมดขับขี่` → ขยายปุ่มใหญ่กดง่าย)**, Optional Wake-Word `"เนต้าวี"` Toggle (Default: **OFF**) | 🔄 กำลังทำ |
 
 ## ผลตรวจฮาร์ดแวร์ Neta V จริง (2026-12-22)
 
@@ -27,7 +27,11 @@ flowchart LR
 - **หน้าจอ:** `1080×1920 px` (`240 dpi`), แถบบน OEM `252 px` + แถบล่างแอร์ `160 px` — ระบบกันพื้นที่ไว้ให้แล้ว ใช้ margin **`12 / 12 dp`** พอดีเป๊ะ
 - **GPS:** ไม่มีไดรเวอร์ `gps_drv` ใน kernel, ไม่มี `mnld`, ไม่มี `/dev/*gps*` (`location reports = 0` แม้กลางแจ้ง) → ทางแก้แนะนำ **Bluetooth GPS Receiver แยก + Mock Location** (ไม่ต้องพึ่งมือถือ)
 - **Android Auto:** ROM โรงงานไม่มี Native AA/CarPlay (มีเพียง `net.easyconn` / CarbitLink mirror) → ใช้ **HUR (`gb.xxy.hr`)**, Open-Headunit, หรือ CarlinKit USB Dongle
-- **เสียง (STT):** ไม่มี GMS/Google Voice → ติดตั้ง **`org.woheller69.whisper`** (F-Droid, MIT, Offline 100%, รองรับ `th-TH`) + เพิ่มเมนู **คำสั่งด่วน MCP Hub** สำรองในแอป
+- **เสียง (STT) Benchmark จริงบน AC8257:** ไม่มี GMS/Google Voice → ทดสอบ **`org.woheller69.whisper`** (F-Droid, MIT, Offline 100%, รองรับ `th-TH`):
+  - `Multi-lingual, slow` = **`61,580 ms` (61.6 วินาที)**
+  - `Multi-lingual, fast` = **`20,148 ms` (20.1 วินาที)** — เร็วขึ้น 3× แต่ยังช้าเกินใช้จริงในรถ
+  - **สรุปแนวทาง:** เปลี่ยนไป **อัดเสียงสั้นๆ ส่ง Online API** (กรอก API Key เองในเครื่อง) เพื่อความเร็ว **~0.5–1.5 วินาที** และแม่นภาษาไทยสูง
+- **UX Feedback จากการใช้งานจริง:** ปุ่ม **`โหมดขับขี่`** ไม่ค่อยได้ใช้และแถวกลาง 4 ปุ่มเล็กกดเล็งยากขณะขับรถ → เตรียมเอาออกและขยายปุ่มหลักให้ใหญ่ขึ้น
 - **ความสว่างจอ:** ลด `screen_brightness` จาก `25` → **`10 / 255`** (ต่ำสุดของฮาร์ดแวร์) + ใช้ปุ่ม **Extra-Dim** (`40–80%`) เพิ่มตอนกลางคืน
 - **OBD2 / Bluetooth:** `NETA_E815A0006` เปิดอยู่ แต่ยังไม่ได้จับคู่กับหัวอ่าน ELM327 (`Bonded devices` ว่าง)
 
