@@ -1,18 +1,24 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="ev_bg_obsidian">#0B0F17</color>
-    <color name="ev_surface_slate">#141B29</color>
-    <color name="ev_surface_elevated">#1C2538</color>
-    <color name="ev_border_hairline">#243047</color>
-    <color name="ev_cyan">#22D3EE</color>
-    <color name="ev_cyan_dim">#143342</color>
-    <color name="ev_emerald">#10B981</color>
-    <color name="ev_emerald_dim">#103028</color>
-    <color name="ev_amber">#F59E0B</color>
-    <color name="ev_amber_dim">#332610</color>
-    <color name="ev_coral">#EF4444</color>
-    <color name="ev_coral_dim">#36171A</color>
-    <color name="ev_text_primary">#F1F5F9</color>
-    <color name="ev_text_secondary">#94A3B8</color>
-    <color name="ev_text_muted">#64748B</color>
+    <!-- Kestrel-65 Inspired Industrial Minimalism Palette (Anodized Graphite + Bone + Signal Accents) -->
+    <color name="ev_bg_obsidian">#0D0F12</color>
+    <color name="ev_surface_slate">#15181E</color>
+    <color name="ev_surface_elevated">#1C2028</color>
+    <color name="ev_border_hairline">#2A2F3A</color>
+    <color name="ev_border_strong">#3B4252</color>
+
+    <!-- Restrained Functional Accents (No loud gaming neon) -->
+    <color name="ev_cyan">#A7C7E7</color>       <!-- Cool anodized ice-steel -->
+    <color name="ev_cyan_dim">#18202B</color>
+    <color name="ev_emerald">#34D399</color>    <!-- Precision signal green -->
+    <color name="ev_emerald_dim">#13221C</color>
+    <color name="ev_amber">#E5A93C</color>      <!-- Warm instrument amber -->
+    <color name="ev_amber_dim">#261F13</color>
+    <color name="ev_coral">#E05D5D</color>      <!-- Muted alert red -->
+    <color name="ev_coral_dim">#29181A</color>
+
+    <!-- Bone & Brushed Titanium Typography -->
+    <color name="ev_text_primary">#ECEAE4</color>   <!-- Bone off-white -->
+    <color name="ev_text_secondary">#9BA1AC</color> <!-- Titanium gray -->
+    <color name="ev_text_muted">#666C78</color>
 </resources>

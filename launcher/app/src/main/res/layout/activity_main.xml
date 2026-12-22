@@ -52,11 +52,12 @@
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="NETA V COCKPIT"
-                        android:textColor="@color/ev_cyan"
-                        android:textSize="11sp"
+                        android:fontFamily="monospace"
+                        android:text="NETA V · 1P112S · 38.5 kWh"
+                        android:textColor="@color/ev_emerald"
+                        android:textSize="10sp"
                         android:textStyle="bold"
-                        android:letterSpacing="0.14" />
+                        android:letterSpacing="0.10" />
 
                     <TextClock
                         android:id="@+id/clockTime"

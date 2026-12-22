@@ -5,15 +5,16 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.RectF
-import android.graphics.SweepGradient
 import android.util.AttributeSet
 import android.view.View
 import com.netav.safelauncher.data.HealthStatus
+import kotlin.math.cos
 import kotlin.math.min
+import kotlin.math.sin
 
 /**
- * Lightweight native Canvas radial arc speedometer for EV Cockpit header.
- * Zero heavy shaders/animations to keep Neta V's GPU smooth and flicker-free.
+ * Kestrel-65 inspired precision instrument speedometer gauge.
+ * Flat anodized ticks + restrained Bone/Emerald arc — zero heavy shaders, zero flicker.
  */
 class SpeedArcGaugeView @JvmOverloads constructor(
     context: Context,
@@ -28,28 +29,33 @@ class SpeedArcGaugeView @JvmOverloads constructor(
     private val arcRect = RectF()
     private val trackPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
-        strokeCap = Paint.Cap.ROUND
-        color = Color.parseColor("#243047")
+        strokeCap = Paint.Cap.BUTT
+        color = Color.parseColor("#2A2F3A")
     }
     private val progressPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
-        strokeCap = Paint.Cap.ROUND
-        color = Color.parseColor("#22D3EE")
+        strokeCap = Paint.Cap.BUTT
+        color = Color.parseColor("#ECEAE4")
+    }
+    private val tickPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeWidth = 2f
+        color = Color.parseColor("#475060")
     }
     private val valuePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.parseColor("#F1F5F9")
+        color = Color.parseColor("#ECEAE4")
         textAlign = Paint.Align.CENTER
         isFakeBoldText = true
     }
     private val unitPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.parseColor("#94A3B8")
+        color = Color.parseColor("#9BA1AC")
         textAlign = Paint.Align.CENTER
     }
     private val dotPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.FILL
     }
     private val dotLabelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.parseColor("#CBD5E1")
+        color = Color.parseColor("#9BA1AC")
         textAlign = Paint.Align.CENTER
     }
 
@@ -61,25 +67,14 @@ class SpeedArcGaugeView @JvmOverloads constructor(
 
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
         super.onSizeChanged(w, h, oldw, oldh)
-        val stroke = min(w, h) * 0.085f
+        val stroke = min(w, h) * 0.065f
         trackPaint.strokeWidth = stroke
         progressPaint.strokeWidth = stroke
-        val pad = stroke * 0.85f
+        val pad = stroke * 1.1f
         val size = min(w, h) - pad * 2f
         val left = (w - size) / 2f
         val top = (h - size) / 2f
         arcRect.set(left, top, left + size, top + size)
-        progressPaint.shader = SweepGradient(
-            w / 2f,
-            h / 2f,
-            intArrayOf(
-                Color.parseColor("#10B981"),
-                Color.parseColor("#22D3EE"),
-                Color.parseColor("#F59E0B"),
-                Color.parseColor("#10B981")
-            ),
-            null
-        )
     }
 
     override fun onDraw(canvas: Canvas) {
@@ -87,36 +82,56 @@ class SpeedArcGaugeView @JvmOverloads constructor(
         val cx = width / 2f
         val cy = height / 2f
         val size = min(width, height).toFloat()
+        val outerR = arcRect.width() / 2f + trackPaint.strokeWidth * 0.65f
+        val innerR = arcRect.width() / 2f + trackPaint.strokeWidth * 0.15f
 
-        // 240-degree gauge arc starting at 150 degrees
+        // Precision radial drafting ticks (every 20 km/h across 240 deg)
+        val tickCount = 12
+        for (i in 0..tickCount) {
+            val angleDeg = 150.0 + (240.0 * i / tickCount)
+            val rad = Math.toRadians(angleDeg)
+            val sx = cx + (cos(rad) * innerR).toFloat()
+            val sy = cy + (sin(rad) * innerR).toFloat()
+            val ex = cx + (cos(rad) * outerR).toFloat()
+            val ey = cy + (sin(rad) * outerR).toFloat()
+            tickPaint.color = if (i % 2 == 0) Color.parseColor("#666C78") else Color.parseColor("#303642")
+            canvas.drawLine(sx, sy, ex, ey, tickPaint)
+        }
+
+        // Main precision arc
         canvas.drawArc(arcRect, 150f, 240f, false, trackPaint)
 
         val currentSpeed = speedKmh
         if (currentSpeed != null) {
             val fraction = (currentSpeed / maxSpeedKmh).coerceIn(0f, 1f)
+            progressPaint.color = when {
+                currentSpeed >= 110f -> Color.parseColor("#E5A93C")
+                currentSpeed >= 1f -> Color.parseColor("#34D399")
+                else -> Color.parseColor("#ECEAE4")
+            }
             canvas.drawArc(arcRect, 150f, 240f * fraction, false, progressPaint)
         }
 
-        // Value text
+        // Value text (tabular bold Bone off-white)
         valuePaint.textSize = size * 0.30f
         val displayValue = if (currentSpeed != null) currentSpeed.toInt().toString() else "--"
         canvas.drawText(displayValue, cx, cy + valuePaint.textSize * 0.22f, valuePaint)
 
         // Unit label
-        unitPaint.textSize = size * 0.11f
-        canvas.drawText("km/h", cx, cy + valuePaint.textSize * 0.68f, unitPaint)
+        unitPaint.textSize = size * 0.095f
+        canvas.drawText("KM/H", cx, cy + valuePaint.textSize * 0.64f, unitPaint)
 
-        // GPS Status dot at bottom gap
+        // Restrained status indicator dot
         dotPaint.color = when (gpsStatus) {
-            HealthStatus.NORMAL -> Color.parseColor("#10B981")
-            HealthStatus.WATCH -> Color.parseColor("#F59E0B")
-            HealthStatus.LOW -> Color.parseColor("#EF4444")
-            HealthStatus.UNKNOWN -> Color.parseColor("#64748B")
+            HealthStatus.NORMAL -> Color.parseColor("#34D399")
+            HealthStatus.WATCH -> Color.parseColor("#E5A93C")
+            HealthStatus.LOW -> Color.parseColor("#E05D5D")
+            HealthStatus.UNKNOWN -> Color.parseColor("#666C78")
         }
-        val dotY = cy + size * 0.34f
-        canvas.drawCircle(cx - size * 0.14f, dotY, size * 0.045f, dotPaint)
+        val dotY = cy + size * 0.33f
+        canvas.drawCircle(cx - size * 0.14f, dotY, size * 0.04f, dotPaint)
 
-        dotLabelPaint.textSize = size * 0.095f
-        canvas.drawText("GPS", cx + size * 0.05f, dotY + dotLabelPaint.textSize * 0.33f, dotLabelPaint)
+        dotLabelPaint.textSize = size * 0.088f
+        canvas.drawText("GPS", cx + size * 0.05f, dotY + dotLabelPaint.textSize * 0.34f, dotLabelPaint)
     }
 }
