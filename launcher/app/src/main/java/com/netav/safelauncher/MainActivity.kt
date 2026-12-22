@@ -1,0 +1,391 @@
+package com.netav.safelauncher
+
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Bundle
+import android.provider.Settings
+import android.view.View
+import android.widget.LinearLayout
+import android.widget.TextView
+import android.widget.Toast
+import androidx.appcompat.app.AppCompatActivity
+import androidx.core.app.ActivityCompat
+import androidx.recyclerview.widget.GridLayoutManager
+import androidx.recyclerview.widget.RecyclerView
+import com.netav.safelauncher.data.AppInfo
+import com.netav.safelauncher.data.AppRepository
+import com.netav.safelauncher.data.HealthStatus
+import com.netav.safelauncher.data.SafeLauncherPrefs
+import com.netav.safelauncher.ui.AppGridAdapter
+import com.netav.safelauncher.ui.SafeDialogs
+import com.netav.safelauncher.ui.SpeedArcGaugeView
+import com.netav.safelauncher.util.BatteryHealthEvaluator
+import com.netav.safelauncher.util.CrashLogger
+import com.netav.safelauncher.util.GpsSnapshot
+import com.netav.safelauncher.util.GpsSpeedHelper
+import java.util.Locale
+
+class MainActivity : AppCompatActivity() {
+
+    private lateinit var prefs: SafeLauncherPrefs
+    private lateinit var repo: AppRepository
+    private lateinit var gpsHelper: GpsSpeedHelper
+
+    private lateinit var safeContainer: LinearLayout
+    private lateinit var extraDimOverlay: View
+    private lateinit var speedGauge: SpeedArcGaugeView
+    private lateinit var statusPill: TextView
+    private lateinit var txtMapsSub: TextView
+    private lateinit var txtWifiSub: TextView
+    private lateinit var txtAaSub: TextView
+    private lateinit var txtCarPlaySub: TextView
+    private lateinit var txtDimLabel: TextView
+    private lateinit var txtBatterySummary: TextView
+    private lateinit var pinnedHeader: TextView
+    private lateinit var pinnedRecycler: RecyclerView
+    private lateinit var allAppsRecycler: RecyclerView
+
+    private lateinit var pinnedAdapter: AppGridAdapter
+    private lateinit var allAppsAdapter: AppGridAdapter
+
+    private var allApps: List<AppInfo> = emptyList()
+    private var lastGpsSnapshot: GpsSnapshot = GpsSnapshot()
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setContentView(R.layout.activity_main)
+
+        prefs = SafeLauncherPrefs(this)
+        repo = AppRepository(this)
+        gpsHelper = GpsSpeedHelper(this)
+
+        bindViews()
+        setupLists()
+        setupActions()
+        applySafeMarginsAndGrid()
+        applyExtraDim()
+        refreshApps()
+        refreshBatterySummary()
+        refreshNetworkStatus()
+    }
+
+    override fun onStart() {
+        super.onStart()
+        gpsHelper.start { snap ->
+            lastGpsSnapshot = snap
+            runOnUiThread {
+                speedGauge.update(snap.speedKmh, snap.overallStatus)
+                refreshStatusPill()
+            }
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        refreshNetworkStatus()
+        refreshBatterySummary()
+    }
+
+    override fun onStop() {
+        gpsHelper.stop()
+        super.onStop()
+    }
+
+    private fun bindViews() {
+        safeContainer = findViewById(R.id.safeContentContainer)
+        extraDimOverlay = findViewById(R.id.extraDimOverlay)
+        speedGauge = findViewById(R.id.speedGauge)
+        statusPill = findViewById(R.id.statusPill)
+        txtMapsSub = findViewById(R.id.txtMapsSub)
+        txtWifiSub = findViewById(R.id.txtWifiSub)
+        txtAaSub = findViewById(R.id.txtAaSub)
+        txtCarPlaySub = findViewById(R.id.txtCarPlaySub)
+        txtDimLabel = findViewById(R.id.txtDimLabel)
+        txtBatterySummary = findViewById(R.id.txtBatterySummary)
+        pinnedHeader = findViewById(R.id.pinnedHeader)
+        pinnedRecycler = findViewById(R.id.pinnedRecycler)
+        allAppsRecycler = findViewById(R.id.allAppsRecycler)
+    }
+
+    private fun setupLists() {
+        pinnedAdapter = AppGridAdapter(
+            onClick = { repo.safeLaunchPackage(this, it.packageName, "เปิดแอป ${it.label} ไม่ได้") },
+            onLongClick = {
+                prefs.togglePinned(it.packageName)
+                Toast.makeText(this, "ถอนปักหมุด ${it.label}", Toast.LENGTH_SHORT).show()
+                refreshPinnedSection()
+            }
+        )
+        allAppsAdapter = AppGridAdapter(
+            onClick = { repo.safeLaunchPackage(this, it.packageName, "เปิดแอป ${it.label} ไม่ได้") },
+            onLongClick = {
+                val nowPinned = prefs.togglePinned(it.packageName)
+                val msg = if (nowPinned) "ปักหมุด ${it.label}" else "ถอนปักหมุด ${it.label}"
+                Toast.makeText(this, msg, Toast.LENGTH_SHORT).show()
+                refreshPinnedSection()
+            }
+        )
+
+        // Disable item animations to prevent visual flicker on Neta V's GPU
+        pinnedRecycler.itemAnimator = null
+        allAppsRecycler.itemAnimator = null
+        pinnedRecycler.adapter = pinnedAdapter
+        allAppsRecycler.adapter = allAppsAdapter
+    }
+
+    private fun setupActions() {
+        speedGauge.setOnClickListener {
+            SafeDialogs.showGpsCheckDialog(this, gpsHelper, repo) {
+                requestLocationPermissionIfNeeded()
+            }
+        }
+
+        findViewById<View>(R.id.btnMaps).apply {
+            setOnClickListener {
+                val pkg = repo.detectMapsPackage(prefs.boundMapsPackage, allApps)
+                repo.safeLaunchPackage(
+                    this@MainActivity,
+                    pkg,
+                    "ยังไม่พบแอปแผนที่ (Google Maps / Waze / OsmAnd) — กดค้างเพื่อเลือกเอง"
+                )
+            }
+            setOnLongClickListener {
+                SafeDialogs.showAppPicker(this@MainActivity, "เลือกแอปแผนที่", allApps) {
+                    prefs.boundMapsPackage = it.packageName
+                    refreshHeroLabels()
+                }
+                true
+            }
+        }
+
+        findViewById<View>(R.id.btnWifi).setOnClickListener {
+            repo.safeOpenSettings(this, Settings.ACTION_WIFI_SETTINGS)
+        }
+
+        findViewById<View>(R.id.btnAndroidAuto).apply {
+            setOnClickListener {
+                val pkg = repo.detectAaPackage(prefs.boundAaPackage, allApps)
+                repo.safeLaunchPackage(
+                    this@MainActivity,
+                    pkg,
+                    "ยังไม่พบ open-headunit / HUR ในเครื่อง — กดค้างเพื่อเลือกแอป"
+                )
+            }
+            setOnLongClickListener {
+                SafeDialogs.showAppPicker(this@MainActivity, "เลือกแอป Android Auto", allApps) {
+                    prefs.boundAaPackage = it.packageName
+                    refreshHeroLabels()
+                }
+                true
+            }
+        }
+
+        findViewById<View>(R.id.btnCarPlay).apply {
+            setOnClickListener {
+                val pkg = repo.detectCarPlayPackage(prefs.boundCarPlayPackage, allApps)
+                repo.safeLaunchPackage(
+                    this@MainActivity,
+                    pkg,
+                    "ยังไม่พบ AutoKit / Zlink / CarLink — กดค้างเพื่อเลือกแอป"
+                )
+            }
+            setOnLongClickListener {
+                SafeDialogs.showAppPicker(this@MainActivity, "เลือกแอป Apple CarPlay", allApps) {
+                    prefs.boundCarPlayPackage = it.packageName
+                    refreshHeroLabels()
+                }
+                true
+            }
+        }
+
+        findViewById<View>(R.id.btnDrivingMode).apply {
+            setOnClickListener {
+                val p1 = prefs.drivingModeApp1 ?: repo.detectMapsPackage(prefs.boundMapsPackage, allApps)
+                repo.safeLaunchPackage(
+                    this@MainActivity,
+                    p1,
+                    "ยังไม่ได้ตั้งค่าโหมดขับขี่ — กดค้างเพื่อเลือกแอป"
+                )
+            }
+            setOnLongClickListener {
+                SafeDialogs.showDrivingModeDialog(this@MainActivity, prefs, repo, allApps)
+                true
+            }
+        }
+
+        findViewById<View>(R.id.btnExtraDim).setOnClickListener {
+            SafeDialogs.showExtraDimDialog(this, prefs) { applyExtraDim() }
+        }
+
+        findViewById<View>(R.id.btnEfficiency).setOnClickListener {
+            SafeDialogs.showEfficiencyDialog(this, prefs)
+        }
+
+        findViewById<View>(R.id.btnSportRegen).apply {
+            setOnClickListener {
+                val pkg = repo.detectCarSettingsPackage(prefs.boundCarSettingsPackage, allApps)
+                if (pkg != null) {
+                    repo.safeLaunchPackage(this@MainActivity, pkg, "เปิดหน้าตั้งค่ารถไม่ได้")
+                } else {
+                    repo.safeOpenSettings(this@MainActivity, Settings.ACTION_SETTINGS)
+                }
+            }
+            setOnLongClickListener {
+                SafeDialogs.showAppPicker(this@MainActivity, "เลือกแอปตั้งค่ารถ (Sport/Regen)", allApps) {
+                    prefs.boundCarSettingsPackage = it.packageName
+                    Toast.makeText(this@MainActivity, "ผูกปุ่ม Sport/Regen กับ ${it.label}", Toast.LENGTH_SHORT).show()
+                }
+                true
+            }
+        }
+
+        findViewById<View>(R.id.btnBatteryHealth).setOnClickListener {
+            SafeDialogs.showBatteryHealthDialog(this, prefs, repo, allApps) {
+                refreshBatterySummary()
+            }
+        }
+
+        findViewById<View>(R.id.btnStockHome).setOnClickListener {
+            repo.safeOpenStockHome(this)
+        }
+
+        findViewById<View>(R.id.btnMargins).setOnClickListener {
+            SafeDialogs.showMarginsDialog(this, prefs) { applySafeMarginsAndGrid() }
+        }
+
+        findViewById<View>(R.id.btnLogs).setOnClickListener {
+            SafeDialogs.showLogsDialog(this)
+        }
+    }
+
+    private fun applySafeMarginsAndGrid() {
+        val d = resources.displayMetrics.density
+        safeContainer.setPadding(
+            (prefs.marginLeftDp * d).toInt(),
+            (prefs.marginTopDp * d).toInt(),
+            (prefs.marginRightDp * d).toInt(),
+            (prefs.marginBottomDp * d).toInt()
+        )
+        pinnedRecycler.layoutManager = GridLayoutManager(this, prefs.gridColumns)
+        allAppsRecycler.layoutManager = GridLayoutManager(this, prefs.gridColumns)
+    }
+
+    private fun applyExtraDim() {
+        val pct = prefs.extraDimPercent
+        extraDimOverlay.alpha = SafeLauncherPrefs.dimPercentToAlpha(pct)
+        txtDimLabel.text = "หรี่แสง $pct%"
+    }
+
+    private fun refreshApps() {
+        allApps = repo.loadLaunchableApps()
+        allAppsAdapter.submitList(allApps)
+        refreshPinnedSection()
+        refreshHeroLabels()
+    }
+
+    private fun refreshPinnedSection() {
+        val pinnedSet = prefs.pinnedPackages
+        val pinned = allApps.filter { pinnedSet.contains(it.packageName) }
+        if (pinned.isEmpty()) {
+            pinnedHeader.visibility = View.GONE
+            pinnedRecycler.visibility = View.GONE
+        } else {
+            pinnedHeader.visibility = View.VISIBLE
+            pinnedRecycler.visibility = View.VISIBLE
+            pinnedAdapter.submitList(pinned)
+        }
+    }
+
+    private fun refreshHeroLabels() {
+        val mapsPkg = repo.detectMapsPackage(prefs.boundMapsPackage, allApps)
+        txtMapsSub.text = repo.getAppLabel(mapsPkg) ?: "กดค้างเพื่อเลือกแอป"
+
+        val aaPkg = repo.detectAaPackage(prefs.boundAaPackage, allApps)
+        txtAaSub.text = repo.getAppLabel(aaPkg) ?: "สำรองกรณีไม่มี GPS"
+
+        val cpPkg = repo.detectCarPlayPackage(prefs.boundCarPlayPackage, allApps)
+        txtCarPlaySub.text = repo.getAppLabel(cpPkg) ?: "AutoKit / Zlink"
+    }
+
+    private fun refreshNetworkStatus() {
+        val online = repo.isNetworkConnected()
+        txtWifiSub.text = if (online) "ออนไลน์ • พร้อมนำทาง" else "ออฟไลน์ • แตะตั้งค่า"
+        refreshStatusPill()
+    }
+
+    private fun refreshStatusPill() {
+        val net = if (repo.isNetworkConnected()) "Wi-Fi ON" else "Wi-Fi OFF"
+        val gps = when (lastGpsSnapshot.overallStatus) {
+            HealthStatus.NORMAL -> "GPS 🟢"
+            HealthStatus.WATCH -> "GPS 🟡"
+            HealthStatus.LOW -> "GPS 🔴"
+            HealthStatus.UNKNOWN -> "GPS --"
+        }
+        statusPill.text = "$net  •  $gps"
+    }
+
+    private fun refreshBatterySummary() {
+        val latest = prefs.getBatteryHealthRecords().firstOrNull()
+        val (cells, isSample) = prefs.getSavedCellVoltages()
+        val summary = BatteryHealthEvaluator.summarizePack(cells, isSample)
+        txtBatterySummary.text = when {
+            latest?.aux12vVoltage != null && summary != null -> String.format(
+                Locale.US,
+                "12V %.2fV • HV Δ%dmV%s",
+                latest.aux12vVoltage,
+                summary.deltaMv,
+                if (isSample) " [ตัวอย่าง]" else ""
+            )
+            latest?.aux12vVoltage != null -> String.format(
+                Locale.US,
+                "12V %.2fV • %s",
+                latest.aux12vVoltage,
+                BatteryHealthEvaluator.statusLabelThai(
+                    BatteryHealthEvaluator.evaluateAux12v(latest.aux12vVoltage, latest.isReadyOrCharging)
+                )
+            )
+            summary != null -> String.format(
+                Locale.US,
+                "HV %d เซลล์ • Δ%dmV%s",
+                summary.cellCount,
+                summary.deltaMv,
+                if (isSample) " [ตัวอย่าง]" else ""
+            )
+            else -> "สุขภาพแบต 12V / HV 112 เซลล์ & BCU"
+        }
+    }
+
+    private fun requestLocationPermissionIfNeeded() {
+        if (!gpsHelper.hasLocationPermission()) {
+            ActivityCompat.requestPermissions(
+                this,
+                arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION),
+                REQ_LOCATION
+            )
+        }
+    }
+
+    override fun onRequestPermissionsResult(
+        requestCode: Int,
+        permissions: Array<out String>,
+        grantResults: IntArray
+    ) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == REQ_LOCATION) {
+            val granted = grantResults.any { it == PackageManager.PERMISSION_GRANTED }
+            CrashLogger.info(this, "Location permission result: granted=$granted")
+            if (granted) {
+                gpsHelper.stop()
+                gpsHelper.start { snap ->
+                    lastGpsSnapshot = snap
+                    speedGauge.update(snap.speedKmh, snap.overallStatus)
+                    refreshStatusPill()
+                }
+            }
+        }
+    }
+
+    companion object {
+        private const val REQ_LOCATION = 1001
+    }
+}

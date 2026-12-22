@@ -1,0 +1,273 @@
+package com.netav.safelauncher.data
+
+import android.content.Context
+import android.content.SharedPreferences
+import com.netav.safelauncher.util.BatteryHealthEvaluator
+import com.netav.safelauncher.util.EfficiencyCalculator
+import org.json.JSONArray
+import org.json.JSONObject
+
+class SafeLauncherPrefs(context: Context) {
+
+    private val prefs: SharedPreferences =
+        context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+
+    var marginTopDp: Int
+        get() = prefs.getInt(KEY_MARGIN_TOP, DEFAULT_MARGIN_TOP_DP).coerceIn(0, 240)
+        set(value) = prefs.edit().putInt(KEY_MARGIN_TOP, value.coerceIn(0, 240)).apply()
+
+    var marginBottomDp: Int
+        get() = prefs.getInt(KEY_MARGIN_BOTTOM, DEFAULT_MARGIN_BOTTOM_DP).coerceIn(0, 280)
+        set(value) = prefs.edit().putInt(KEY_MARGIN_BOTTOM, value.coerceIn(0, 280)).apply()
+
+    var marginLeftDp: Int
+        get() = prefs.getInt(KEY_MARGIN_LEFT, DEFAULT_MARGIN_SIDE_DP).coerceIn(0, 80)
+        set(value) = prefs.edit().putInt(KEY_MARGIN_LEFT, value.coerceIn(0, 80)).apply()
+
+    var marginRightDp: Int
+        get() = prefs.getInt(KEY_MARGIN_RIGHT, DEFAULT_MARGIN_SIDE_DP).coerceIn(0, 80)
+        set(value) = prefs.edit().putInt(KEY_MARGIN_RIGHT, value.coerceIn(0, 80)).apply()
+
+    var gridColumns: Int
+        get() = prefs.getInt(KEY_GRID_COLUMNS, DEFAULT_GRID_COLUMNS).coerceIn(3, 5)
+        set(value) = prefs.edit().putInt(KEY_GRID_COLUMNS, value.coerceIn(3, 5)).apply()
+
+    /** Extra software dimming 0..80% inside our window only (zero overlay permission needed). */
+    var extraDimPercent: Int
+        get() = clampDimPercent(prefs.getInt(KEY_EXTRA_DIM, 0))
+        set(value) = prefs.edit().putInt(KEY_EXTRA_DIM, clampDimPercent(value)).apply()
+
+    var pinnedPackages: Set<String>
+        get() = prefs.getStringSet(KEY_PINNED, emptySet())?.toSet() ?: emptySet()
+        set(value) = prefs.edit().putStringSet(KEY_PINNED, value.toSet()).apply()
+
+    var boundMapsPackage: String?
+        get() = prefs.getString(KEY_BOUND_MAPS, null)
+        set(value) = prefs.edit().putString(KEY_BOUND_MAPS, value).apply()
+
+    var boundAaPackage: String?
+        get() = prefs.getString(KEY_BOUND_AA, null)
+        set(value) = prefs.edit().putString(KEY_BOUND_AA, value).apply()
+
+    var boundCarPlayPackage: String?
+        get() = prefs.getString(KEY_BOUND_CARPLAY, null)
+        set(value) = prefs.edit().putString(KEY_BOUND_CARPLAY, value).apply()
+
+    var boundCarSettingsPackage: String?
+        get() = prefs.getString(KEY_BOUND_CAR_SETTINGS, null)
+        set(value) = prefs.edit().putString(KEY_BOUND_CAR_SETTINGS, value).apply()
+
+    var boundCarScannerPackage: String?
+        get() = prefs.getString(KEY_BOUND_CAR_SCANNER, null)
+        set(value) = prefs.edit().putString(KEY_BOUND_CAR_SCANNER, value).apply()
+
+    var drivingModeApp1: String?
+        get() = prefs.getString(KEY_DRIVE_APP_1, null)
+        set(value) = prefs.edit().putString(KEY_DRIVE_APP_1, value).apply()
+
+    var drivingModeApp2: String?
+        get() = prefs.getString(KEY_DRIVE_APP_2, null)
+        set(value) = prefs.edit().putString(KEY_DRIVE_APP_2, value).apply()
+
+    var batteryCapacityKwh: Double
+        get() = prefs.getFloat(KEY_BATTERY_CAPACITY, DEFAULT_BATTERY_CAPACITY_KWH.toFloat()).toDouble()
+            .coerceIn(10.0, 150.0)
+        set(value) = prefs.edit().putFloat(KEY_BATTERY_CAPACITY, value.coerceIn(10.0, 150.0).toFloat()).apply()
+
+    var selectedTariffId: String
+        get() = prefs.getString(KEY_TARIFF_ID, "home") ?: "home"
+        set(value) = prefs.edit().putString(KEY_TARIFF_ID, value).apply()
+
+    var customTariffBahtPerKwh: Double
+        get() = prefs.getFloat(KEY_CUSTOM_TARIFF, 4.00f).toDouble().coerceIn(0.1, 30.0)
+        set(value) = prefs.edit().putFloat(KEY_CUSTOM_TARIFF, value.coerceIn(0.1, 30.0).toFloat()).apply()
+
+    var efficiencyUnit: EfficiencyUnit
+        get() {
+            val name = prefs.getString(KEY_EFF_UNIT, EfficiencyUnit.KM_PER_KWH.name)
+            return EfficiencyUnit.values().firstOrNull { it.name == name } ?: EfficiencyUnit.KM_PER_KWH
+        }
+        set(value) = prefs.edit().putString(KEY_EFF_UNIT, value.name).apply()
+
+    fun togglePinned(packageName: String): Boolean {
+        val current = pinnedPackages.toMutableSet()
+        val nowPinned = if (current.contains(packageName)) {
+            current.remove(packageName)
+            false
+        } else {
+            current.add(packageName)
+            true
+        }
+        pinnedPackages = current
+        return nowPinned
+    }
+
+    fun getTripRecords(): List<TripEfficiencyRecord> {
+        val raw = prefs.getString(KEY_TRIP_RECORDS, "[]") ?: "[]"
+        return try {
+            val arr = JSONArray(raw)
+            buildList {
+                for (i in 0 until arr.length()) {
+                    val o = arr.getJSONObject(i)
+                    add(
+                        TripEfficiencyRecord(
+                            timestampMs = o.optLong("ts"),
+                            label = o.optString("label", "ทริป"),
+                            socStartPercent = o.optDouble("socStart", 0.0),
+                            socEndPercent = o.optDouble("socEnd", 0.0),
+                            distanceKm = o.optDouble("distKm", 0.0),
+                            batteryCapacityKwh = o.optDouble("capKwh", DEFAULT_BATTERY_CAPACITY_KWH),
+                            tariffId = o.optString("tariffId", "home"),
+                            bahtPerKwh = o.optDouble("bahtPerKwh", 4.50)
+                        )
+                    )
+                }
+            }
+        } catch (_: Exception) {
+            emptyList()
+        }
+    }
+
+    fun addTripRecord(record: TripEfficiencyRecord) {
+        val updated = (listOf(record) + getTripRecords()).take(50)
+        val arr = JSONArray()
+        updated.forEach { r ->
+            arr.put(
+                JSONObject().apply {
+                    put("ts", r.timestampMs)
+                    put("label", r.label)
+                    put("socStart", r.socStartPercent)
+                    put("socEnd", r.socEndPercent)
+                    put("distKm", r.distanceKm)
+                    put("capKwh", r.batteryCapacityKwh)
+                    put("tariffId", r.tariffId)
+                    put("bahtPerKwh", r.bahtPerKwh)
+                }
+            )
+        }
+        prefs.edit().putString(KEY_TRIP_RECORDS, arr.toString()).apply()
+    }
+
+    fun clearTripRecords() {
+        prefs.edit().putString(KEY_TRIP_RECORDS, "[]").apply()
+    }
+
+    fun getBatteryHealthRecords(): List<BatteryHealthRecord> {
+        val raw = prefs.getString(KEY_BATTERY_RECORDS, "[]") ?: "[]"
+        return try {
+            val arr = JSONArray(raw)
+            buildList {
+                for (i in 0 until arr.length()) {
+                    val o = arr.getJSONObject(i)
+                    add(
+                        BatteryHealthRecord(
+                            timestampMs = o.optLong("ts"),
+                            aux12vVoltage = if (o.has("v12") && !o.isNull("v12")) o.optDouble("v12") else null,
+                            isReadyOrCharging = o.optBoolean("ready", false),
+                            hvSohPercent = if (o.has("soh") && !o.isNull("soh")) o.optDouble("soh") else null,
+                            hvDeltaMv = if (o.has("deltaMv") && !o.isNull("deltaMv")) o.optInt("deltaMv") else null,
+                            hvTempC = if (o.has("tempC") && !o.isNull("tempC")) o.optDouble("tempC") else null,
+                            bcuLatencyMs = if (o.has("bcuMs") && !o.isNull("bcuMs")) o.optInt("bcuMs") else null,
+                            notes = o.optString("notes", "")
+                        )
+                    )
+                }
+            }
+        } catch (_: Exception) {
+            emptyList()
+        }
+    }
+
+    fun addBatteryHealthRecord(record: BatteryHealthRecord) {
+        val updated = (listOf(record) + getBatteryHealthRecords()).take(50)
+        val arr = JSONArray()
+        updated.forEach { r ->
+            arr.put(
+                JSONObject().apply {
+                    put("ts", r.timestampMs)
+                    if (r.aux12vVoltage != null) put("v12", r.aux12vVoltage)
+                    put("ready", r.isReadyOrCharging)
+                    if (r.hvSohPercent != null) put("soh", r.hvSohPercent)
+                    if (r.hvDeltaMv != null) put("deltaMv", r.hvDeltaMv)
+                    if (r.hvTempC != null) put("tempC", r.hvTempC)
+                    if (r.bcuLatencyMs != null) put("bcuMs", r.bcuLatencyMs)
+                    put("notes", r.notes)
+                }
+            )
+        }
+        prefs.edit().putString(KEY_BATTERY_RECORDS, arr.toString()).apply()
+    }
+
+    fun clearBatteryHealthRecords() {
+        prefs.edit().putString(KEY_BATTERY_RECORDS, "[]").apply()
+    }
+
+    fun getCurrentTariffRate(): Double =
+        EfficiencyCalculator.resolveTariffRate(selectedTariffId, customTariffBahtPerKwh)
+
+    fun saveCellVoltages(cells: List<Double>, isSample: Boolean) {
+        val arr = JSONArray()
+        cells.forEach { arr.put(it) }
+        prefs.edit()
+            .putString(KEY_CELL_VOLTAGES, arr.toString())
+            .putBoolean(KEY_CELL_IS_SAMPLE, isSample)
+            .apply()
+    }
+
+    fun getSavedCellVoltages(): Pair<List<Double>, Boolean> {
+        val raw = prefs.getString(KEY_CELL_VOLTAGES, null) ?: return Pair(emptyList(), false)
+        val isSample = prefs.getBoolean(KEY_CELL_IS_SAMPLE, false)
+        return try {
+            val arr = JSONArray(raw)
+            val list = buildList {
+                for (i in 0 until arr.length()) {
+                    add(arr.optDouble(i, 0.0))
+                }
+            }
+            Pair(list, isSample)
+        } catch (_: Exception) {
+            Pair(emptyList(), false)
+        }
+    }
+
+    fun clearCellVoltages() {
+        prefs.edit().remove(KEY_CELL_VOLTAGES).putBoolean(KEY_CELL_IS_SAMPLE, false).apply()
+    }
+
+    companion object {
+        const val PREFS_NAME = "netav_safe_launcher_prefs"
+        const val DEFAULT_MARGIN_TOP_DP = 16
+        const val DEFAULT_MARGIN_BOTTOM_DP = 96
+        const val DEFAULT_MARGIN_SIDE_DP = 12
+        const val DEFAULT_GRID_COLUMNS = 4
+        const val DEFAULT_BATTERY_CAPACITY_KWH = 38.5
+        const val MAX_EXTRA_DIM_PERCENT = 80
+
+        private const val KEY_MARGIN_TOP = "margin_top_dp"
+        private const val KEY_MARGIN_BOTTOM = "margin_bottom_dp"
+        private const val KEY_MARGIN_LEFT = "margin_left_dp"
+        private const val KEY_MARGIN_RIGHT = "margin_right_dp"
+        private const val KEY_GRID_COLUMNS = "grid_columns"
+        private const val KEY_EXTRA_DIM = "extra_dim_percent"
+        private const val KEY_PINNED = "pinned_packages"
+        private const val KEY_BOUND_MAPS = "bound_maps_pkg"
+        private const val KEY_BOUND_AA = "bound_aa_pkg"
+        private const val KEY_BOUND_CARPLAY = "bound_carplay_pkg"
+        private const val KEY_BOUND_CAR_SETTINGS = "bound_car_settings_pkg"
+        private const val KEY_BOUND_CAR_SCANNER = "bound_car_scanner_pkg"
+        private const val KEY_DRIVE_APP_1 = "driving_mode_app1"
+        private const val KEY_DRIVE_APP_2 = "driving_mode_app2"
+        private const val KEY_BATTERY_CAPACITY = "battery_capacity_kwh"
+        private const val KEY_TARIFF_ID = "selected_tariff_id"
+        private const val KEY_CUSTOM_TARIFF = "custom_tariff_baht"
+        private const val KEY_EFF_UNIT = "efficiency_unit"
+        private const val KEY_TRIP_RECORDS = "trip_records_json"
+        private const val KEY_BATTERY_RECORDS = "battery_records_json"
+        private const val KEY_CELL_VOLTAGES = "hv_cell_voltages_json"
+        private const val KEY_CELL_IS_SAMPLE = "hv_cell_is_sample"
+
+        fun clampDimPercent(percent: Int): Int = percent.coerceIn(0, MAX_EXTRA_DIM_PERCENT)
+
+        fun dimPercentToAlpha(percent: Int): Float = clampDimPercent(percent) / 100f
+    }
+}

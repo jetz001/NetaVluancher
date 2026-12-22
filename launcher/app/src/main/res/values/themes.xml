@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.NetaVSafe" parent="Theme.AppCompat.NoActionBar">
+        <item name="android:windowBackground">@color/ev_bg_obsidian</item>
+        <item name="android:colorBackground">@color/ev_bg_obsidian</item>
+        <item name="android:statusBarColor">@color/ev_bg_obsidian</item>
+        <item name="android:navigationBarColor">@color/ev_bg_obsidian</item>
+        <item name="android:windowIsTranslucent">false</item>
+        <item name="android:windowIsFloating">false</item>
+        <item name="colorPrimary">@color/ev_cyan</item>
+        <item name="colorPrimaryDark">@color/ev_bg_obsidian</item>
+        <item name="colorAccent">@color/ev_emerald</item>
+    </style>
+</resources>

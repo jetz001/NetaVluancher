@@ -1,0 +1,20 @@
+# Gradle / Android build outputs
+.gradle/
+**/build/
+launcher/local.properties
+*.iml
+.idea/
+captures/
+.externalNativeBuild/
+.cxx/
+
+# Signing keys
+*.jks
+*.keystore
+
+# Local device diagnostic dumps (may contain device-specific identifiers)
+headunit_diag/
+
+# OS files
+.DS_Store
+Thumbs.db

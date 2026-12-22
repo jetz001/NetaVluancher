@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:background="@color/ev_surface_slate"
+    android:orientation="vertical"
+    android:padding="18dp">
+
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="หรี่แสงพิเศษภายในหน้า Launcher (0–80%) แก้ปัญหาจอปรับต่ำสุดแล้วยังสว่างเกินไปตอนกลางคืน — ไม่ขอสิทธิ์ overlay ระบบ"
+        android:textColor="@color/ev_text_secondary"
+        android:textSize="13sp" />
+
+    <TextView
+        android:id="@+id/lblDimValue"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="16dp"
+        android:text="ระดับหรี่แสง: 0%"
+        android:textColor="@color/ev_cyan"
+        android:textSize="20sp"
+        android:textStyle="bold" />
+
+    <SeekBar
+        android:id="@+id/seekExtraDim"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:max="80" />
+</LinearLayout>

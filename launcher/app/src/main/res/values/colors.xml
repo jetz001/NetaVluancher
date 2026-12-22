@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="ev_bg_obsidian">#0B0F17</color>
+    <color name="ev_surface_slate">#141B29</color>
+    <color name="ev_surface_elevated">#1C2538</color>
+    <color name="ev_border_hairline">#243047</color>
+    <color name="ev_cyan">#22D3EE</color>
+    <color name="ev_cyan_dim">#143342</color>
+    <color name="ev_emerald">#10B981</color>
+    <color name="ev_emerald_dim">#103028</color>
+    <color name="ev_amber">#F59E0B</color>
+    <color name="ev_amber_dim">#332610</color>
+    <color name="ev_coral">#EF4444</color>
+    <color name="ev_coral_dim">#36171A</color>
+    <color name="ev_text_primary">#F1F5F9</color>
+    <color name="ev_text_secondary">#94A3B8</color>
+    <color name="ev_text_muted">#64748B</color>
+</resources>
