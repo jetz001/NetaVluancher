@@ -16,6 +16,9 @@ class VoiceCommandRouterTest {
         assertEquals(VoiceAction.MEDIA_NEXT, VoiceCommandRouter.parse("เพลงถัดไป"))
         assertEquals(VoiceAction.MEDIA_PLAY_PAUSE, VoiceCommandRouter.parse("เล่นเพลง"))
         assertEquals(VoiceAction.OPEN_SPORT_REGEN, VoiceCommandRouter.parse("sport mode"))
+        assertEquals(VoiceAction.OPEN_YOUTUBE, VoiceCommandRouter.parse("เปิดยูทูปหน่อย"))
+        assertEquals(VoiceAction.OPEN_BROWSER, VoiceCommandRouter.parse("เปิดเบราว์เซอร์"))
+        assertEquals(VoiceAction.OPEN_MAINTENANCE, VoiceCommandRouter.parse("เช็คระยะสลับยาง"))
         assertEquals(VoiceAction.UNKNOWN, VoiceCommandRouter.parse("วันนี้อากาศดีไหม"))
     }
 }

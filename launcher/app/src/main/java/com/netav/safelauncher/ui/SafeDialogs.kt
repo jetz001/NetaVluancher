@@ -22,6 +22,7 @@ import com.netav.safelauncher.data.BatteryHealthRecord
 import com.netav.safelauncher.data.EfficiencyUnit
 import com.netav.safelauncher.data.ElectricityTariff
 import com.netav.safelauncher.data.HealthStatus
+import com.netav.safelauncher.data.MaintenanceEvaluator
 import com.netav.safelauncher.data.SafeLauncherPrefs
 import com.netav.safelauncher.data.TripEfficiencyRecord
 import com.netav.safelauncher.util.BatteryHealthEvaluator
@@ -624,13 +625,25 @@ object SafeDialogs {
             isSingleLine = true
         }
 
+        val chkWake = CheckBox(context).apply {
+            text = "เปิดเตรียมโหมด Wake-Word (Default: OFF • ประมวลผลในเครื่องเท่านั้น)"
+            isChecked = prefs.wakeWordEnabled
+        }
+        val edtWakePhrase = EditText(context).apply {
+            hint = "คำปลุก (เช่น เนต้าวี)"
+            setText(prefs.wakeWordPhrase)
+            isSingleLine = true
+        }
+
         container.addView(info)
         container.addView(edtBaseUrl)
         container.addView(edtModel)
         container.addView(edtKey)
+        container.addView(chkWake)
+        container.addView(edtWakePhrase)
 
         AlertDialog.Builder(context, android.R.style.Theme_DeviceDefault_Dialog_Alert)
-            .setTitle("ตั้งค่า API / Harness Key (Local)")
+            .setTitle("ตั้งค่า API / Harness & Wake-Word")
             .setView(container)
             .setNeutralButton("ลบ Key") { _, _ ->
                 prefs.apiKey = ""
@@ -645,9 +658,40 @@ object SafeDialogs {
                 if (newKey.isNotEmpty()) {
                     prefs.apiKey = newKey
                 }
-                CrashLogger.info(context, "Saved local API settings (hasKey=${prefs.apiKey.isNotEmpty()})")
-                Toast.makeText(context, "บันทึกการตั้งค่า API แล้ว (${prefs.maskedApiKey()})", Toast.LENGTH_SHORT).show()
+                prefs.wakeWordEnabled = chkWake.isChecked
+                prefs.wakeWordPhrase = edtWakePhrase.text.toString()
+                CrashLogger.info(context, "Saved local API/Wake settings (hasKey=${prefs.apiKey.isNotEmpty()}, wake=${prefs.wakeWordEnabled})")
+                Toast.makeText(context, "บันทึกแล้ว (${prefs.maskedApiKey()} | Wake=${if (prefs.wakeWordEnabled) "ON" else "OFF"})", Toast.LENGTH_SHORT).show()
             }
+            .show()
+    }
+
+    fun showMaintenanceDialog(context: Context, prefs: SafeLauncherPrefs) {
+        val now = System.currentTimeMillis()
+        val items = MaintenanceEvaluator.DEFAULT_ITEMS.map {
+            it.copy(lastDoneMs = prefs.getMaintenanceLastDone(it.id))
+        }
+        val labels = items.map { item ->
+            val daysLeft = MaintenanceEvaluator.daysRemaining(item, now)
+            val icon = when (MaintenanceEvaluator.evaluateStatus(daysLeft)) {
+                HealthStatus.NORMAL -> "🟢"
+                HealthStatus.WATCH -> "🟡"
+                HealthStatus.LOW -> "🔴"
+                HealthStatus.UNKNOWN -> "⚪"
+            }
+            val dueText = if (daysLeft == null) "ยังไม่เคยบันทึก" else if (daysLeft <= 0) "เกินกำหนด ${-daysLeft} วัน" else "อีก $daysLeft วัน"
+            "$icon ${item.title} — $dueText"
+        }.toTypedArray()
+
+        AlertDialog.Builder(context, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+            .setTitle("ดูแลรถ & LFP Balance (แตะเพื่อบันทึกทำแล้ววันนี้)")
+            .setItems(labels) { _, which ->
+                val picked = items[which]
+                prefs.markMaintenanceDoneNow(picked.id)
+                CrashLogger.info(context, "Maintenance logged: ${picked.id}")
+                Toast.makeText(context, "บันทึกแล้ว: ${picked.title} (วันนี้)", Toast.LENGTH_SHORT).show()
+            }
+            .setPositiveButton("ปิด", null)
             .show()
     }
 }

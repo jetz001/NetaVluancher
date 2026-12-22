@@ -160,6 +160,19 @@ class AppRepository(private val context: Context) {
         }
     }
 
+    fun safeOpenUrl(hostContext: Context, url: String) {
+        try {
+            val intent = Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url)).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            hostContext.startActivity(intent)
+            CrashLogger.info(appContext, "Opened URL: $url")
+        } catch (e: Exception) {
+            CrashLogger.warn(appContext, "Cannot open URL $url", e)
+            Toast.makeText(hostContext, "ไม่พบแอปเบราว์เซอร์/YouTube ในเครื่อง", Toast.LENGTH_SHORT).show()
+        }
+    }
+
     fun isNetworkConnected(): Boolean {
         return try {
             val cm = appContext.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager

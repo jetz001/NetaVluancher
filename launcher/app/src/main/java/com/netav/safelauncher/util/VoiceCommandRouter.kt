@@ -11,6 +11,9 @@ enum class VoiceAction {
     OPEN_ANDROID_AUTO,
     OPEN_CARPLAY,
     OPEN_STOCK_HOME,
+    OPEN_YOUTUBE,
+    OPEN_BROWSER,
+    OPEN_MAINTENANCE,
     MEDIA_PLAY_PAUSE,
     MEDIA_NEXT,
     MEDIA_PREV,
@@ -24,6 +27,9 @@ object VoiceCommandRouter {
         return when {
             listOf("แผนที่", "นำทาง", "maps", "map").any { t.contains(it) } -> VoiceAction.OPEN_MAPS
             listOf("ไวไฟ", "เน็ต", "wifi", "hotspot").any { t.contains(it) } -> VoiceAction.OPEN_WIFI
+            listOf("ยูทูป", "youtube", "ยูทูบ").any { t.contains(it) } -> VoiceAction.OPEN_YOUTUBE
+            listOf("เบราว์เซอร์", "เบราเซอร์", "เว็บ", "chrome", "browser").any { t.contains(it) } -> VoiceAction.OPEN_BROWSER
+            listOf("ดูแลรถ", "เช็คระยะ", "สลับยาง", "กรองแอร์", "maintenance").any { t.contains(it) } -> VoiceAction.OPEN_MAINTENANCE
             listOf("แบต", "เซลล์", "bcu", "soh", "battery").any { t.contains(it) } -> VoiceAction.OPEN_BATTERY
             listOf("ค่าไฟ", "สิ้นเปลือง", "กิโลวัตต์", "kwh", "efficiency").any { t.contains(it) } -> VoiceAction.OPEN_EFFICIENCY
             listOf("จีพีเอส", "gps", "พิกัด", "ดาวเทียม").any { t.contains(it) } -> VoiceAction.OPEN_GPS_CHECK

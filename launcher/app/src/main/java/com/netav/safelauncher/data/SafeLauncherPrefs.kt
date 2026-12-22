@@ -247,6 +247,22 @@ class SafeLauncherPrefs(context: Context) {
         get() = prefs.getString(KEY_API_KEY, "") ?: ""
         set(value) = prefs.edit().putString(KEY_API_KEY, value.trim()).apply()
 
+    /** Opt-in wake-word setting (Phase 4 scaffold — default OFF for battery/RAM/privacy). */
+    var wakeWordEnabled: Boolean
+        get() = prefs.getBoolean(KEY_WAKE_WORD_ENABLED, false)
+        set(value) = prefs.edit().putBoolean(KEY_WAKE_WORD_ENABLED, value).apply()
+
+    var wakeWordPhrase: String
+        get() = prefs.getString(KEY_WAKE_WORD_PHRASE, "เนต้าวี") ?: "เนต้าวี"
+        set(value) = prefs.edit().putString(KEY_WAKE_WORD_PHRASE, value.trim().ifEmpty { "เนต้าวี" }).apply()
+
+    fun getMaintenanceLastDone(itemId: String): Long =
+        prefs.getLong("maint_done_$itemId", 0L)
+
+    fun markMaintenanceDoneNow(itemId: String) {
+        prefs.edit().putLong("maint_done_$itemId", System.currentTimeMillis()).apply()
+    }
+
     fun maskedApiKey(): String {
         val k = apiKey
         return when {
@@ -290,6 +306,8 @@ class SafeLauncherPrefs(context: Context) {
         private const val KEY_API_BASE_URL = "user_api_base_url"
         private const val KEY_API_MODEL = "user_api_model"
         private const val KEY_API_KEY = "user_api_key"
+        private const val KEY_WAKE_WORD_ENABLED = "wake_word_enabled"
+        private const val KEY_WAKE_WORD_PHRASE = "wake_word_phrase"
 
         fun clampDimPercent(percent: Int): Int = percent.coerceIn(0, MAX_EXTRA_DIM_PERCENT)
 

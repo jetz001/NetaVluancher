@@ -26,6 +26,7 @@ import com.netav.safelauncher.util.BatteryHealthEvaluator
 import com.netav.safelauncher.util.CrashLogger
 import com.netav.safelauncher.util.GpsSnapshot
 import com.netav.safelauncher.util.GpsSpeedHelper
+import com.netav.safelauncher.util.McpHubClient
 import com.netav.safelauncher.util.MediaControlHelper
 import com.netav.safelauncher.util.VoiceAction
 import com.netav.safelauncher.util.VoiceCommandRouter
@@ -245,9 +246,15 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
-        findViewById<View>(R.id.btnBatteryHealth).setOnClickListener {
-            SafeDialogs.showBatteryHealthDialog(this, prefs, repo, allApps) {
-                refreshBatterySummary()
+        findViewById<View>(R.id.btnBatteryHealth).apply {
+            setOnClickListener {
+                SafeDialogs.showBatteryHealthDialog(this@MainActivity, prefs, repo, allApps) {
+                    refreshBatterySummary()
+                }
+            }
+            setOnLongClickListener {
+                SafeDialogs.showMaintenanceDialog(this@MainActivity, prefs)
+                true
             }
         }
 
@@ -443,10 +450,34 @@ class MainActivity : AppCompatActivity() {
             VoiceAction.OPEN_ANDROID_AUTO -> findViewById<View>(R.id.btnAndroidAuto).performClick()
             VoiceAction.OPEN_CARPLAY -> findViewById<View>(R.id.btnCarPlay).performClick()
             VoiceAction.OPEN_STOCK_HOME -> repo.safeOpenStockHome(this)
+            VoiceAction.OPEN_YOUTUBE -> repo.safeOpenUrl(this, "https://www.youtube.com")
+            VoiceAction.OPEN_BROWSER -> repo.safeOpenUrl(this, "https://www.google.com")
+            VoiceAction.OPEN_MAINTENANCE -> SafeDialogs.showMaintenanceDialog(this, prefs)
             VoiceAction.MEDIA_PLAY_PAUSE -> MediaControlHelper.sendPlayPause(this)
             VoiceAction.MEDIA_NEXT -> MediaControlHelper.sendNext(this)
             VoiceAction.MEDIA_PREV -> MediaControlHelper.sendPrevious(this)
-            VoiceAction.UNKNOWN -> Toast.makeText(this, "แปลงเสียงได้: \"$spoken\"", Toast.LENGTH_LONG).show()
+            VoiceAction.UNKNOWN -> {
+                if (prefs.apiBaseUrl.isNotBlank()) {
+                    Toast.makeText(this, "กำลังส่งไป MCP Hub: \"$spoken\"", Toast.LENGTH_SHORT).show()
+                    McpHubClient.sendQuery(
+                        baseUrl = prefs.apiBaseUrl,
+                        apiKey = prefs.apiKey,
+                        model = prefs.apiModel,
+                        prompt = spoken
+                    ) { ok, reply ->
+                        runOnUiThread {
+                            CrashLogger.info(this, "MCP Hub ok=$ok")
+                            android.app.AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+                                .setTitle(if (ok) "คำตอบจาก MCP Hub" else "MCP Hub")
+                                .setMessage(reply)
+                                .setPositiveButton("ปิด", null)
+                                .show()
+                        }
+                    }
+                } else {
+                    Toast.makeText(this, "แปลงเสียงได้: \"$spoken\"", Toast.LENGTH_LONG).show()
+                }
+            }
         }
     }
 
