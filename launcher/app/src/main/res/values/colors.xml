@@ -1,24 +1,29 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Kestrel-65 Inspired Industrial Minimalism Palette (Anodized Graphite + Bone + Signal Accents) -->
-    <color name="ev_bg_obsidian">#0D0F12</color>
-    <color name="ev_surface_slate">#15181E</color>
-    <color name="ev_surface_elevated">#1C2028</color>
-    <color name="ev_border_hairline">#2A2F3A</color>
-    <color name="ev_border_strong">#3B4252</color>
+    <!-- Exact Kestrel-65 Tokens (https://threeui.com/landing-pages/kestrel-65.html) -->
+    <color name="ev_bg_obsidian">#070809</color>
+    <color name="ev_surface_slate">#0C0E11</color>
+    <color name="ev_surface_elevated">#12151A</color>
+    <color name="ev_border_hairline">#191C20</color>
+    <color name="ev_border_strong">#2A2F37</color>
 
-    <!-- Restrained Functional Accents (No loud gaming neon) -->
-    <color name="ev_cyan">#A7C7E7</color>       <!-- Cool anodized ice-steel -->
-    <color name="ev_cyan_dim">#18202B</color>
-    <color name="ev_emerald">#34D399</color>    <!-- Precision signal green -->
-    <color name="ev_emerald_dim">#13221C</color>
-    <color name="ev_amber">#E5A93C</color>      <!-- Warm instrument amber -->
-    <color name="ev_amber_dim">#261F13</color>
-    <color name="ev_coral">#E05D5D</color>      <!-- Muted alert red -->
-    <color name="ev_coral_dim">#29181A</color>
+    <!-- Warm Bone Paper CTA -->
+    <color name="ev_paper">#E8E6E1</color>
+    <color name="ev_paper_ink">#07080A</color>
 
-    <!-- Bone & Brushed Titanium Typography -->
-    <color name="ev_text_primary">#ECEAE4</color>   <!-- Bone off-white -->
-    <color name="ev_text_secondary">#9BA1AC</color> <!-- Titanium gray -->
-    <color name="ev_text_muted">#666C78</color>
+    <!-- Machine Accents -->
+    <color name="ev_cyan">#6EA8FF</color>          <!-- Kestrel --accent (cool electric blue) -->
+    <color name="ev_cyan_dim">#142136</color>      <!-- 13-16% wash -->
+    <color name="ev_emerald">#34D399</color>       <!-- Signal OK (GPS / LFP normal cells) -->
+    <color name="ev_emerald_dim">#0E1E19</color>
+    <color name="ev_amber">#FF6A3D</color>         <!-- Kestrel --hot (industrial orange) -->
+    <color name="ev_amber_dim">#26140F</color>
+    <color name="ev_coral">#E05D5D</color>         <!-- Alert / warning cells -->
+    <color name="ev_coral_dim">#261315</color>
+
+    <!-- Typography Ink Hierarchy -->
+    <color name="ev_text_primary">#F4F3F0</color>   <!-- Kestrel --ink -->
+    <color name="ev_text_secondary">#8F9299</color> <!-- Kestrel --ink-2 -->
+    <color name="ev_text_muted">#4E535A</color>     <!-- Kestrel --ink-3 -->
+    <color name="ev_backdrop_word">#252B33</color>  <!-- Receding backdrop display text -->
 </resources>

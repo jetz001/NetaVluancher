@@ -5,7 +5,6 @@
     android:layout_height="match_parent"
     android:background="@color/ev_bg_obsidian">
 
-    <!-- Main scrollable cockpit content respecting Safe Margins -->
     <LinearLayout
         android:id="@+id/safeContentContainer"
         android:layout_width="match_parent"
@@ -16,20 +15,68 @@
         android:paddingTop="16dp"
         android:paddingBottom="96dp">
 
-        <!-- Hero Cockpit Card: Generated EV silhouette + Clock/Date + SpeedArcGauge -->
+        <!-- 00 · HERO SPEC BAR -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingBottom="6dp">
+
+            <View
+                android:layout_width="14dp"
+                android:layout_height="1dp"
+                android:background="@color/ev_cyan" />
+
+            <TextView
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:layout_marginStart="8dp"
+                android:fontFamily="monospace"
+                android:text="00 · NETA V · 1P112S · 38.5 KWH"
+                android:textColor="@color/ev_text_secondary"
+                android:textSize="10sp"
+                android:letterSpacing="0.16" />
+
+            <TextView
+                android:id="@+id/statusPill"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:fontFamily="monospace"
+                android:text="WI-FI --  ·  GPS --"
+                android:textColor="@color/ev_text_muted"
+                android:textSize="10sp"
+                android:letterSpacing="0.10" />
+        </LinearLayout>
+
+        <!-- HERO STAGE: Receding watermark + Cutaway Car + Clock + Precision Gauge -->
         <FrameLayout
             android:layout_width="match_parent"
-            android:layout_height="168dp"
+            android:layout_height="172dp"
             android:background="@drawable/bg_card_slate"
             android:clipToOutline="true">
+
+            <!-- Giant low-contrast receding backdrop display word -->
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:gravity="center_horizontal|top"
+                android:paddingTop="4dp"
+                android:text="NETA V"
+                android:textColor="@color/ev_backdrop_word"
+                android:textSize="68sp"
+                android:textStyle="bold"
+                android:letterSpacing="0.06"
+                android:alpha="0.45" />
 
             <ImageView
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
-                android:alpha="0.48"
+                android:alpha="0.58"
                 android:scaleType="centerCrop"
                 android:src="@drawable/ev_hero_car"
-                android:contentDescription="EV Hero" />
+                android:contentDescription="EV Cutaway Hero" />
 
             <View
                 android:layout_width="match_parent"
@@ -49,16 +96,6 @@
                     android:layout_weight="1"
                     android:orientation="vertical">
 
-                    <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:fontFamily="monospace"
-                        android:text="NETA V · 1P112S · 38.5 kWh"
-                        android:textColor="@color/ev_emerald"
-                        android:textSize="10sp"
-                        android:textStyle="bold"
-                        android:letterSpacing="0.10" />
-
                     <TextClock
                         android:id="@+id/clockTime"
                         android:layout_width="wrap_content"
@@ -66,7 +103,7 @@
                         android:format12Hour="HH:mm"
                         android:format24Hour="HH:mm"
                         android:textColor="@color/ev_text_primary"
-                        android:textSize="48sp"
+                        android:textSize="50sp"
                         android:textStyle="bold"
                         android:fontFeatureSettings="tnum" />
 
@@ -74,49 +111,50 @@
                         android:id="@+id/clockDate"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:format12Hour="EEE d MMM yyyy"
-                        android:format24Hour="EEE d MMM yyyy"
+                        android:fontFamily="monospace"
+                        android:format12Hour="EEE · dd MMM yyyy"
+                        android:format24Hour="EEE · dd MMM yyyy"
                         android:textColor="@color/ev_text_secondary"
-                        android:textSize="14sp" />
-
-                    <TextView
-                        android:id="@+id/statusPill"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="8dp"
-                        android:background="@drawable/bg_tile_slate"
-                        android:paddingStart="10dp"
-                        android:paddingEnd="10dp"
-                        android:paddingTop="4dp"
-                        android:paddingBottom="4dp"
-                        android:text="Wi-Fi: --  •  GPS: --"
-                        android:textColor="@color/ev_text_secondary"
-                        android:textSize="11sp" />
+                        android:textSize="11sp"
+                        android:letterSpacing="0.12" />
                 </LinearLayout>
 
                 <com.netav.safelauncher.ui.SpeedArcGaugeView
                     android:id="@+id/speedGauge"
-                    android:layout_width="128dp"
-                    android:layout_height="128dp"
+                    android:layout_width="126dp"
+                    android:layout_height="126dp"
                     android:clickable="true"
                     android:focusable="true"
                     android:contentDescription="GPS Speed and Diagnostics" />
             </LinearLayout>
         </FrameLayout>
 
-        <!-- Primary Navigation Row: Maps + Wi-Fi Hotspot -->
+        <!-- 01 · PRIMARY CTA MATRIX (Bone Paper MAPS + Machine-Blue Wi-Fi) -->
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:layout_marginBottom="4dp"
+            android:fontFamily="monospace"
+            android:text="01 · NAVIGATION / NETWORK"
+            android:textColor="@color/ev_text_muted"
+            android:textSize="9sp"
+            android:letterSpacing="0.18" />
+
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
-            android:orientation="horizontal">
+            android:background="@color/ev_border_hairline"
+            android:orientation="horizontal"
+            android:padding="1dp">
 
+            <!-- Warm Bone Paper primary button (Kestrel signature CTA) -->
             <LinearLayout
                 android:id="@+id/btnMaps"
                 android:layout_width="0dp"
-                android:layout_height="68dp"
+                android:layout_height="64dp"
                 android:layout_weight="1"
-                android:layout_marginEnd="6dp"
+                android:layout_marginEnd="1dp"
                 android:background="@drawable/bg_tile_cyan"
                 android:clickable="true"
                 android:focusable="true"
@@ -126,9 +164,10 @@
                 android:paddingEnd="12dp">
 
                 <ImageView
-                    android:layout_width="30dp"
-                    android:layout_height="30dp"
+                    android:layout_width="24dp"
+                    android:layout_height="24dp"
                     android:src="@drawable/ic_maps"
+                    android:tint="@color/ev_paper_ink"
                     android:contentDescription="Maps" />
 
                 <LinearLayout
@@ -142,8 +181,8 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:text="แผนที่ Maps"
-                        android:textColor="@color/ev_text_primary"
-                        android:textSize="16sp"
+                        android:textColor="@color/ev_paper_ink"
+                        android:textSize="15sp"
                         android:textStyle="bold" />
 
                     <TextView
@@ -152,18 +191,18 @@
                         android:layout_height="wrap_content"
                         android:ellipsize="end"
                         android:maxLines="1"
-                        android:text="กดค้างเพื่อเลือกแอป"
-                        android:textColor="@color/ev_text_secondary"
-                        android:textSize="11sp" />
+                        android:fontFamily="monospace"
+                        android:text="SELECT APP"
+                        android:textColor="#4E535A"
+                        android:textSize="10sp" />
                 </LinearLayout>
             </LinearLayout>
 
             <LinearLayout
                 android:id="@+id/btnWifi"
                 android:layout_width="0dp"
-                android:layout_height="68dp"
+                android:layout_height="64dp"
                 android:layout_weight="1"
-                android:layout_marginStart="6dp"
                 android:background="@drawable/bg_tile_emerald"
                 android:clickable="true"
                 android:focusable="true"
@@ -173,9 +212,10 @@
                 android:paddingEnd="12dp">
 
                 <ImageView
-                    android:layout_width="30dp"
-                    android:layout_height="30dp"
+                    android:layout_width="24dp"
+                    android:layout_height="24dp"
                     android:src="@drawable/ic_wifi"
+                    android:tint="@color/ev_cyan"
                     android:contentDescription="Wi-Fi Hotspot" />
 
                 <LinearLayout
@@ -188,9 +228,9 @@
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="Wi-Fi / แชร์เน็ต"
+                        android:text="Wi-Fi / เน็ต"
                         android:textColor="@color/ev_text_primary"
-                        android:textSize="16sp"
+                        android:textSize="15sp"
                         android:textStyle="bold" />
 
                     <TextView
@@ -199,26 +239,30 @@
                         android:layout_height="wrap_content"
                         android:ellipsize="end"
                         android:maxLines="1"
-                        android:text="ตรวจสอบสถานะ..."
-                        android:textColor="@color/ev_text_secondary"
-                        android:textSize="11sp" />
+                        android:fontFamily="monospace"
+                        android:text="CHECKING"
+                        android:textColor="@color/ev_cyan"
+                        android:textSize="10sp" />
                 </LinearLayout>
             </LinearLayout>
         </LinearLayout>
 
-        <!-- Backup Projection Row: Android Auto + CarPlay -->
+        <!-- Zero-gap hairline projection backup row -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
-            android:orientation="horizontal">
+            android:background="@color/ev_border_hairline"
+            android:orientation="horizontal"
+            android:paddingStart="1dp"
+            android:paddingEnd="1dp"
+            android:paddingBottom="1dp">
 
             <LinearLayout
                 android:id="@+id/btnAndroidAuto"
                 android:layout_width="0dp"
-                android:layout_height="54dp"
+                android:layout_height="46dp"
                 android:layout_weight="1"
-                android:layout_marginEnd="6dp"
+                android:layout_marginEnd="1dp"
                 android:background="@drawable/bg_tile_slate"
                 android:clickable="true"
                 android:focusable="true"
@@ -228,9 +272,10 @@
                 android:paddingEnd="10dp">
 
                 <ImageView
-                    android:layout_width="22dp"
-                    android:layout_height="22dp"
+                    android:layout_width="18dp"
+                    android:layout_height="18dp"
                     android:src="@drawable/ic_android_auto"
+                    android:tint="@color/ev_cyan"
                     android:contentDescription="Android Auto" />
 
                 <LinearLayout
@@ -245,7 +290,7 @@
                         android:layout_height="wrap_content"
                         android:text="Android Auto"
                         android:textColor="@color/ev_text_primary"
-                        android:textSize="13sp"
+                        android:textSize="12sp"
                         android:textStyle="bold" />
 
                     <TextView
@@ -254,18 +299,18 @@
                         android:layout_height="wrap_content"
                         android:ellipsize="end"
                         android:maxLines="1"
-                        android:text="สำรองกรณีไม่มี GPS"
+                        android:fontFamily="monospace"
+                        android:text="BACKUP GPS"
                         android:textColor="@color/ev_text_muted"
-                        android:textSize="10sp" />
+                        android:textSize="9sp" />
                 </LinearLayout>
             </LinearLayout>
 
             <LinearLayout
                 android:id="@+id/btnCarPlay"
                 android:layout_width="0dp"
-                android:layout_height="54dp"
+                android:layout_height="46dp"
                 android:layout_weight="1"
-                android:layout_marginStart="6dp"
                 android:background="@drawable/bg_tile_slate"
                 android:clickable="true"
                 android:focusable="true"
@@ -275,9 +320,10 @@
                 android:paddingEnd="10dp">
 
                 <ImageView
-                    android:layout_width="22dp"
-                    android:layout_height="22dp"
+                    android:layout_width="18dp"
+                    android:layout_height="18dp"
                     android:src="@drawable/ic_carplay"
+                    android:tint="@color/ev_text_secondary"
                     android:contentDescription="Apple CarPlay" />
 
                 <LinearLayout
@@ -292,7 +338,7 @@
                         android:layout_height="wrap_content"
                         android:text="Apple CarPlay"
                         android:textColor="@color/ev_text_primary"
-                        android:textSize="13sp"
+                        android:textSize="12sp"
                         android:textStyle="bold" />
 
                     <TextView
@@ -301,37 +347,50 @@
                         android:layout_height="wrap_content"
                         android:ellipsize="end"
                         android:maxLines="1"
-                        android:text="AutoKit / Zlink"
+                        android:fontFamily="monospace"
+                        android:text="AUTOKIT / ZLINK"
                         android:textColor="@color/ev_text_muted"
-                        android:textSize="10sp" />
+                        android:textSize="9sp" />
                 </LinearLayout>
             </LinearLayout>
         </LinearLayout>
 
-        <!-- Driver Quick Action Tiles: Drive Mode, Extra Dim, Efficiency, Sport/Regen -->
+        <!-- 02 · INSTRUMENT TOOLS (1dp Hairline 4-col matrix) -->
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:layout_marginBottom="4dp"
+            android:fontFamily="monospace"
+            android:text="02 · DRIVER CONTROLS"
+            android:textColor="@color/ev_text_muted"
+            android:textSize="9sp"
+            android:letterSpacing="0.18" />
+
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
-            android:orientation="horizontal">
+            android:background="@color/ev_border_hairline"
+            android:orientation="horizontal"
+            android:padding="1dp">
 
             <LinearLayout
                 android:id="@+id/btnDrivingMode"
                 android:layout_width="0dp"
-                android:layout_height="62dp"
+                android:layout_height="60dp"
                 android:layout_weight="1"
-                android:layout_marginEnd="4dp"
+                android:layout_marginEnd="1dp"
                 android:background="@drawable/bg_tile_slate"
                 android:clickable="true"
                 android:focusable="true"
                 android:gravity="center"
-                android:orientation="vertical"
-                android:padding="4dp">
+                android:orientation="vertical">
 
                 <ImageView
-                    android:layout_width="22dp"
-                    android:layout_height="22dp"
+                    android:layout_width="20dp"
+                    android:layout_height="20dp"
                     android:src="@drawable/ic_drive_mode"
+                    android:tint="@color/ev_text_primary"
                     android:contentDescription="Driving Mode" />
 
                 <TextView
@@ -340,28 +399,26 @@
                     android:layout_marginTop="4dp"
                     android:text="โหมดขับขี่"
                     android:textColor="@color/ev_text_primary"
-                    android:textSize="11sp"
-                    android:textStyle="bold" />
+                    android:textSize="11sp" />
             </LinearLayout>
 
             <LinearLayout
                 android:id="@+id/btnExtraDim"
                 android:layout_width="0dp"
-                android:layout_height="62dp"
+                android:layout_height="60dp"
                 android:layout_weight="1"
-                android:layout_marginStart="4dp"
-                android:layout_marginEnd="4dp"
+                android:layout_marginEnd="1dp"
                 android:background="@drawable/bg_tile_slate"
                 android:clickable="true"
                 android:focusable="true"
                 android:gravity="center"
-                android:orientation="vertical"
-                android:padding="4dp">
+                android:orientation="vertical">
 
                 <ImageView
-                    android:layout_width="22dp"
-                    android:layout_height="22dp"
+                    android:layout_width="20dp"
+                    android:layout_height="20dp"
                     android:src="@drawable/ic_dim"
+                    android:tint="@color/ev_amber"
                     android:contentDescription="Extra Dim" />
 
                 <TextView
@@ -369,30 +426,29 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="4dp"
+                    android:fontFamily="monospace"
                     android:text="หรี่แสง 0%"
                     android:textColor="@color/ev_text_primary"
-                    android:textSize="11sp"
-                    android:textStyle="bold" />
+                    android:textSize="10sp" />
             </LinearLayout>
 
             <LinearLayout
                 android:id="@+id/btnEfficiency"
                 android:layout_width="0dp"
-                android:layout_height="62dp"
+                android:layout_height="60dp"
                 android:layout_weight="1"
-                android:layout_marginStart="4dp"
-                android:layout_marginEnd="4dp"
+                android:layout_marginEnd="1dp"
                 android:background="@drawable/bg_tile_slate"
                 android:clickable="true"
                 android:focusable="true"
                 android:gravity="center"
-                android:orientation="vertical"
-                android:padding="4dp">
+                android:orientation="vertical">
 
                 <ImageView
-                    android:layout_width="22dp"
-                    android:layout_height="22dp"
+                    android:layout_width="20dp"
+                    android:layout_height="20dp"
                     android:src="@drawable/ic_efficiency"
+                    android:tint="@color/ev_emerald"
                     android:contentDescription="EV Efficiency" />
 
                 <TextView
@@ -401,27 +457,25 @@
                     android:layout_marginTop="4dp"
                     android:text="ค่าไฟ / kWh"
                     android:textColor="@color/ev_text_primary"
-                    android:textSize="11sp"
-                    android:textStyle="bold" />
+                    android:textSize="11sp" />
             </LinearLayout>
 
             <LinearLayout
                 android:id="@+id/btnSportRegen"
                 android:layout_width="0dp"
-                android:layout_height="62dp"
+                android:layout_height="60dp"
                 android:layout_weight="1"
-                android:layout_marginStart="4dp"
                 android:background="@drawable/bg_tile_slate"
                 android:clickable="true"
                 android:focusable="true"
                 android:gravity="center"
-                android:orientation="vertical"
-                android:padding="4dp">
+                android:orientation="vertical">
 
                 <ImageView
-                    android:layout_width="22dp"
-                    android:layout_height="22dp"
+                    android:layout_width="20dp"
+                    android:layout_height="20dp"
                     android:src="@drawable/ic_regen"
+                    android:tint="@color/ev_cyan"
                     android:contentDescription="Sport and Regen" />
 
                 <TextView
@@ -430,29 +484,36 @@
                     android:layout_marginTop="4dp"
                     android:text="Sport/Regen"
                     android:textColor="@color/ev_text_primary"
-                    android:textSize="11sp"
-                    android:textStyle="bold" />
+                    android:textSize="11sp" />
             </LinearLayout>
         </LinearLayout>
 
-        <!-- Battery Health & BCU 112-Cell Banner Button -->
+        <!-- 03 · PACK / BCU TELEMETRY STRIP -->
         <LinearLayout
             android:id="@+id/btnBatteryHealth"
             android:layout_width="match_parent"
-            android:layout_height="52dp"
+            android:layout_height="48dp"
             android:layout_marginTop="8dp"
-            android:background="@drawable/bg_card_slate"
+            android:background="@drawable/bg_tile_slate"
             android:clickable="true"
             android:focusable="true"
             android:gravity="center_vertical"
             android:orientation="horizontal"
-            android:paddingStart="14dp"
+            android:paddingStart="0dp"
             android:paddingEnd="14dp">
 
+            <!-- Kestrel active left indicator bar -->
+            <View
+                android:layout_width="3dp"
+                android:layout_height="match_parent"
+                android:background="@color/ev_emerald" />
+
             <ImageView
-                android:layout_width="24dp"
-                android:layout_height="24dp"
+                android:layout_width="20dp"
+                android:layout_height="20dp"
+                android:layout_marginStart="12dp"
                 android:src="@drawable/ic_battery"
+                android:tint="@color/ev_emerald"
                 android:contentDescription="Battery Health" />
 
             <TextView
@@ -461,18 +522,20 @@
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
                 android:layout_marginStart="10dp"
-                android:text="สุขภาพแบต 12V / HV 112 เซลล์ &amp; BCU"
+                android:fontFamily="monospace"
+                android:text="PACK 1P112S · 12V / SOH / BCU"
                 android:textColor="@color/ev_text_primary"
-                android:textSize="13sp"
-                android:textStyle="bold" />
+                android:textSize="11sp" />
 
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="เปิดดู ›"
+                android:fontFamily="monospace"
+                android:text="OPEN ›"
                 android:textColor="@color/ev_emerald"
-                android:textSize="13sp"
-                android:textStyle="bold" />
+                android:textSize="10sp"
+                android:textStyle="bold"
+                android:letterSpacing="0.12" />
         </LinearLayout>
 
         <!-- Pinned Apps Section -->
@@ -480,12 +543,13 @@
             android:id="@+id/pinnedHeader"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
-            android:layout_marginBottom="6dp"
-            android:text="★ แอปปักหมุด (แตะค้างเพื่อปัก/ถอน)"
-            android:textColor="@color/ev_text_secondary"
-            android:textSize="12sp"
-            android:textStyle="bold"
+            android:layout_marginTop="10dp"
+            android:layout_marginBottom="4dp"
+            android:fontFamily="monospace"
+            android:text="PINNED APPS"
+            android:textColor="@color/ev_text_muted"
+            android:textSize="9sp"
+            android:letterSpacing="0.18"
             android:visibility="gone" />
 
         <androidx.recyclerview.widget.RecyclerView
@@ -495,16 +559,17 @@
             android:nestedScrollingEnabled="false"
             android:visibility="gone" />
 
-        <!-- All Apps Section -->
+        <!-- 04 · APPS MATRIX -->
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
-            android:layout_marginBottom="6dp"
-            android:text="แอปทั้งหมดในเครื่อง"
-            android:textColor="@color/ev_text_secondary"
-            android:textSize="12sp"
-            android:textStyle="bold" />
+            android:layout_marginTop="10dp"
+            android:layout_marginBottom="4dp"
+            android:fontFamily="monospace"
+            android:text="04 · APPLICATIONS"
+            android:textColor="@color/ev_text_muted"
+            android:textSize="9sp"
+            android:letterSpacing="0.18" />
 
         <androidx.recyclerview.widget.RecyclerView
             android:id="@+id/allAppsRecycler"
@@ -512,19 +577,19 @@
             android:layout_height="0dp"
             android:layout_weight="1"
             android:background="@drawable/bg_card_slate"
-            android:padding="6dp"
+            android:padding="4dp"
             android:clipToPadding="false" />
 
-        <!-- Compact Kestrel-65 Media Control Bar (uses AudioManager.dispatchMediaKeyEvent) -->
+        <!-- Compact Media Bar -->
         <LinearLayout
             android:layout_width="match_parent"
-            android:layout_height="44dp"
+            android:layout_height="40dp"
             android:layout_marginTop="8dp"
             android:background="@drawable/bg_card_slate"
             android:gravity="center_vertical"
             android:orientation="horizontal"
             android:paddingStart="12dp"
-            android:paddingEnd="8dp">
+            android:paddingEnd="4dp">
 
             <TextView
                 android:layout_width="0dp"
@@ -532,62 +597,64 @@
                 android:layout_weight="1"
                 android:fontFamily="monospace"
                 android:text="MEDIA"
-                android:textColor="@color/ev_text_secondary"
-                android:textSize="11sp"
-                android:letterSpacing="0.12" />
+                android:textColor="@color/ev_text_muted"
+                android:textSize="10sp"
+                android:letterSpacing="0.18" />
 
             <TextView
                 android:id="@+id/btnMediaPrev"
-                android:layout_width="56dp"
-                android:layout_height="34dp"
+                android:layout_width="52dp"
+                android:layout_height="32dp"
                 android:background="@drawable/bg_tile_slate"
                 android:clickable="true"
                 android:focusable="true"
                 android:gravity="center"
                 android:text="⏮"
                 android:textColor="@color/ev_text_primary"
-                android:textSize="14sp" />
+                android:textSize="13sp" />
 
             <TextView
                 android:id="@+id/btnMediaPlayPause"
-                android:layout_width="68dp"
-                android:layout_height="34dp"
-                android:layout_marginStart="6dp"
-                android:layout_marginEnd="6dp"
+                android:layout_width="64dp"
+                android:layout_height="32dp"
+                android:layout_marginStart="4dp"
+                android:layout_marginEnd="4dp"
                 android:background="@drawable/bg_tile_emerald"
                 android:clickable="true"
                 android:focusable="true"
                 android:gravity="center"
                 android:text="⏯"
-                android:textColor="@color/ev_text_primary"
-                android:textSize="15sp" />
+                android:textColor="@color/ev_cyan"
+                android:textSize="14sp" />
 
             <TextView
                 android:id="@+id/btnMediaNext"
-                android:layout_width="56dp"
-                android:layout_height="34dp"
+                android:layout_width="52dp"
+                android:layout_height="32dp"
                 android:background="@drawable/bg_tile_slate"
                 android:clickable="true"
                 android:focusable="true"
                 android:gravity="center"
                 android:text="⏭"
                 android:textColor="@color/ev_text_primary"
-                android:textSize="14sp" />
+                android:textSize="13sp" />
         </LinearLayout>
 
-        <!-- Internal Bottom Control Bar (NOT a system overlay) -->
+        <!-- Internal Bottom Bar (1dp hairline matrix) -->
         <LinearLayout
             android:layout_width="match_parent"
-            android:layout_height="52dp"
-            android:layout_marginTop="10dp"
-            android:orientation="horizontal">
+            android:layout_height="46dp"
+            android:layout_marginTop="6dp"
+            android:background="@color/ev_border_hairline"
+            android:orientation="horizontal"
+            android:padding="1dp">
 
             <LinearLayout
                 android:id="@+id/btnStockHome"
                 android:layout_width="0dp"
                 android:layout_height="match_parent"
                 android:layout_weight="1"
-                android:layout_marginEnd="4dp"
+                android:layout_marginEnd="1dp"
                 android:background="@drawable/bg_tile_slate"
                 android:clickable="true"
                 android:focusable="true"
@@ -595,19 +662,21 @@
                 android:orientation="horizontal">
 
                 <ImageView
-                    android:layout_width="18dp"
-                    android:layout_height="18dp"
+                    android:layout_width="16dp"
+                    android:layout_height="16dp"
                     android:src="@drawable/ic_home"
+                    android:tint="@color/ev_text_secondary"
                     android:contentDescription="Stock Home" />
 
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginStart="6dp"
-                    android:text="หน้าเดิม"
-                    android:textColor="@color/ev_text_primary"
-                    android:textSize="12sp"
-                    android:textStyle="bold" />
+                    android:fontFamily="monospace"
+                    android:text="HOME"
+                    android:textColor="@color/ev_text_secondary"
+                    android:textSize="10sp"
+                    android:letterSpacing="0.10" />
             </LinearLayout>
 
             <LinearLayout
@@ -615,8 +684,7 @@
                 android:layout_width="0dp"
                 android:layout_height="match_parent"
                 android:layout_weight="1"
-                android:layout_marginStart="4dp"
-                android:layout_marginEnd="4dp"
+                android:layout_marginEnd="1dp"
                 android:background="@drawable/bg_tile_slate"
                 android:clickable="true"
                 android:focusable="true"
@@ -624,19 +692,21 @@
                 android:orientation="horizontal">
 
                 <ImageView
-                    android:layout_width="18dp"
-                    android:layout_height="18dp"
+                    android:layout_width="16dp"
+                    android:layout_height="16dp"
                     android:src="@drawable/ic_margins"
+                    android:tint="@color/ev_text_secondary"
                     android:contentDescription="Safe Margins" />
 
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginStart="6dp"
-                    android:text="ขอบจอ"
-                    android:textColor="@color/ev_text_primary"
-                    android:textSize="12sp"
-                    android:textStyle="bold" />
+                    android:fontFamily="monospace"
+                    android:text="MARGIN"
+                    android:textColor="@color/ev_text_secondary"
+                    android:textSize="10sp"
+                    android:letterSpacing="0.10" />
             </LinearLayout>
 
             <LinearLayout
@@ -644,7 +714,6 @@
                 android:layout_width="0dp"
                 android:layout_height="match_parent"
                 android:layout_weight="1"
-                android:layout_marginStart="4dp"
                 android:background="@drawable/bg_tile_slate"
                 android:clickable="true"
                 android:focusable="true"
@@ -652,24 +721,26 @@
                 android:orientation="horizontal">
 
                 <ImageView
-                    android:layout_width="18dp"
-                    android:layout_height="18dp"
+                    android:layout_width="16dp"
+                    android:layout_height="16dp"
                     android:src="@drawable/ic_logs"
+                    android:tint="@color/ev_text_secondary"
                     android:contentDescription="Logs" />
 
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginStart="6dp"
-                    android:text="ดู Log"
-                    android:textColor="@color/ev_text_primary"
-                    android:textSize="12sp"
-                    android:textStyle="bold" />
+                    android:fontFamily="monospace"
+                    android:text="LOG"
+                    android:textColor="@color/ev_text_secondary"
+                    android:textSize="10sp"
+                    android:letterSpacing="0.10" />
             </LinearLayout>
         </LinearLayout>
     </LinearLayout>
 
-    <!-- In-App Extra-Dim Software Filter Layer (0..80%, zero overlay permission, passes all touches through) -->
+    <!-- In-App Extra-Dim Software Filter Layer (0..80%, zero overlay permission) -->
     <View
         android:id="@+id/extraDimOverlay"
         android:layout_width="match_parent"
