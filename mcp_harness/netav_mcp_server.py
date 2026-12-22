@@ -1,0 +1,424 @@
+#!/usr/bin/env python3
+"""
+NetaV Vehicle Health Check MCP Server (Read-Only, Pure Python stdlib)
+
+Speaks standard MCP JSON-RPC 2.0 over stdio so AI assistants can inspect
+a connected Neta V head unit (via ADB) and evaluate real battery/efficiency data.
+Never sends write/reset CAN or OBD commands and never fabricates telemetry.
+"""
+
+from __future__ import annotations
+
+import json
+import math
+import re
+import shutil
+import subprocess
+import sys
+from typing import Any
+
+SERVER_NAME = "netav-vehicle-harness"
+SERVER_VERSION = "0.1.0"
+PROTOCOL_VERSION = "2024-11-05"
+LAUNCHER_PKG = "com.netav.safelauncher"
+
+KNOWN_APPS = {
+    "maps": ["com.google.android.apps.maps", "com.waze", "net.osmand.plus", "net.osmand"],
+    "android_auto": ["gb.xxy.hr", "de.knieriem.openheadunit", "com.google.android.projection.gearhead"],
+    "carplay": ["cn.manstep.phonemirrorBox", "com.zjinnova.zlink"],
+    "obd": ["com.ovz.carscanner", "org.prowl.torque"],
+}
+
+
+def find_adb() -> str | None:
+    return shutil.which("adb")
+
+
+def run_adb(args: list[str], timeout: int = 10) -> tuple[int, str, str]:
+    adb = find_adb()
+    if not adb:
+        return (127, "", "adb not found in PATH")
+    try:
+        proc = subprocess.run(
+            [adb, *args],
+            capture_output=True,
+            text=True,
+            timeout=timeout,
+            encoding="utf-8",
+            errors="replace",
+        )
+        return (proc.returncode, proc.stdout.strip(), proc.stderr.strip())
+    except Exception as exc:
+        return (1, "", str(exc))
+
+
+def connected_devices() -> list[str]:
+    code, out, _ = run_adb(["devices"])
+    if code != 0:
+        return []
+    devices: list[str] = []
+    for line in out.splitlines()[1:]:
+        parts = line.strip().split()
+        if len(parts) >= 2 and parts[1] == "device":
+            devices.append(parts[0])
+    return devices
+
+
+def check_headunit_display(device: str | None = None) -> dict[str, Any]:
+    devs = [device] if device else connected_devices()
+    if not devs:
+        return {"status": "not_connected", "message": "No ADB device connected."}
+    target = devs[0]
+    _, size_out, _ = run_adb(["-s", target, "shell", "wm", "size"])
+    _, dens_out, _ = run_adb(["-s", target, "shell", "wm", "density"])
+    _, sdk_out, _ = run_adb(["-s", target, "shell", "getprop", "ro.build.version.sdk"])
+    _, rel_out, _ = run_adb(["-s", target, "shell", "getprop", "ro.build.version.release"])
+    _, abi_out, _ = run_adb(["-s", target, "shell", "getprop", "ro.product.cpu.abi"])
+    return {
+        "status": "ok",
+        "device": target,
+        "android_release": rel_out,
+        "sdk": sdk_out,
+        "cpu_abi": abi_out,
+        "wm_size": size_out,
+        "wm_density": dens_out,
+    }
+
+
+def check_gps_status(device: str | None = None) -> dict[str, Any]:
+    devs = [device] if device else connected_devices()
+    if not devs:
+        return {"status": "not_connected", "message": "No ADB device connected."}
+    target = devs[0]
+    code, out, err = run_adb(["-s", target, "shell", "dumpsys", "location"], timeout=15)
+    if code != 0:
+        return {"status": "error", "device": target, "error": err or out}
+    has_gps_provider = "gps provider:" in out.lower() or "gps:" in out.lower()
+    has_net_provider = "network provider:" in out.lower() or "network:" in out.lower()
+    last_fix_match = re.search(r"Location\[gps\s+([-\d.]+),([-\d.]+)", out, re.IGNORECASE)
+    verdict = (
+        "ready"
+        if last_fix_match
+        else ("provider_present_waiting_fix" if has_gps_provider else "gps_provider_missing")
+    )
+    return {
+        "status": "ok" if last_fix_match else "warning",
+        "device": target,
+        "verdict": verdict,
+        "gps_provider_found": has_gps_provider,
+        "network_provider_found": has_net_provider,
+        "last_gps_lat_lon": [float(last_fix_match.group(1)), float(last_fix_match.group(2))] if last_fix_match else None,
+    }
+
+
+def check_installed_apps(device: str | None = None) -> dict[str, Any]:
+    devs = [device] if device else connected_devices()
+    if not devs:
+        return {"status": "not_connected", "message": "No ADB device connected."}
+    target = devs[0]
+    code, out, err = run_adb(["-s", target, "shell", "pm", "list", "packages"])
+    if code != 0:
+        return {"status": "error", "device": target, "error": err or out}
+    installed = {line.replace("package:", "").strip() for line in out.splitlines() if line.startswith("package:")}
+    found = {
+        group: [pkg for pkg in pkgs if pkg in installed]
+        for group, pkgs in KNOWN_APPS.items()
+    }
+    return {
+        "status": "ok",
+        "device": target,
+        "netav_launcher_installed": LAUNCHER_PKG in installed,
+        "companion_apps": found,
+    }
+
+
+def check_launcher_health(device: str | None = None) -> dict[str, Any]:
+    devs = [device] if device else connected_devices()
+    if not devs:
+        return {"status": "not_connected", "message": "No ADB device connected."}
+    target = devs[0]
+    _, crash_out, _ = run_adb(["-s", target, "shell", "logcat", "-d", "-b", "crash", "-t", "50"])
+    has_launcher_crash = LAUNCHER_PKG in crash_out
+    _, app_log, _ = run_adb(["-s", target, "shell", "run-as", LAUNCHER_PKG, "cat", "files/safe_launcher_logs.txt"])
+    return {
+        "status": "error" if has_launcher_crash else "ok",
+        "device": target,
+        "launcher_crash_detected": has_launcher_crash,
+        "crash_excerpt": crash_out[:1200] if crash_out else "",
+        "app_log_tail": app_log[-1000:] if app_log and "not debuggable" not in app_log else "",
+    }
+
+
+def evaluate_battery_health(
+    aux_12v_voltage: float | None = None,
+    is_ready_or_charging: bool = False,
+    hv_soh_percent: float | None = None,
+    hv_delta_mv: int | None = None,
+    bcu_latency_ms: int | None = None,
+    cell_voltages: list[float] | None = None,
+) -> dict[str, Any]:
+    result: dict[str, Any] = {"status": "ok", "checks": {}}
+
+    if aux_12v_voltage is not None:
+        if is_ready_or_charging:
+            v_status = "NORMAL" if 13.2 <= aux_12v_voltage <= 14.8 else ("WATCH" if 12.8 <= aux_12v_voltage <= 15.1 else "LOW")
+        else:
+            v_status = "NORMAL" if aux_12v_voltage >= 12.4 else ("WATCH" if aux_12v_voltage >= 11.9 else "LOW")
+        result["checks"]["aux_12v"] = {"voltage": aux_12v_voltage, "ready_or_charging": is_ready_or_charging, "level": v_status}
+
+    if hv_soh_percent is not None:
+        soh_status = "NORMAL" if hv_soh_percent >= 90.0 else ("WATCH" if hv_soh_percent >= 80.0 else "LOW")
+        result["checks"]["hv_soh"] = {"soh_percent": hv_soh_percent, "level": soh_status}
+
+    if hv_delta_mv is not None:
+        d_status = "NORMAL" if hv_delta_mv <= 15 else ("WATCH" if hv_delta_mv <= 30 else "LOW")
+        result["checks"]["hv_delta_mv"] = {"delta_mv": hv_delta_mv, "level": d_status}
+
+    if bcu_latency_ms is not None:
+        l_status = "NORMAL" if bcu_latency_ms <= 120 else ("WATCH" if bcu_latency_ms <= 300 else "LOW")
+        result["checks"]["bcu_latency_ms"] = {"latency_ms": bcu_latency_ms, "level": l_status}
+
+    if cell_voltages:
+        normalized = [v / 1000.0 if 1500.0 <= v <= 4500.0 else v for v in cell_voltages if 1.5 <= v <= 4.5 or 1500.0 <= v <= 4500.0]
+        if normalized:
+            avg_v = sum(normalized) / len(normalized)
+            min_v = min(normalized)
+            max_v = max(normalized)
+            delta_mv = round((max_v - min_v) * 1000.0)
+            normal = watch = warning = 0
+            flagged: list[dict[str, Any]] = []
+            for idx, v in enumerate(normalized, start=1):
+                diff_mv = (v - avg_v) * 1000.0
+                if v < 2.80 or v > 3.65 or abs(diff_mv) > 30.0:
+                    warning += 1
+                    flagged.append({"cell": idx, "voltage": round(v, 3), "diff_mv": round(diff_mv, 1), "level": "LOW"})
+                elif abs(diff_mv) > 15.0 or v < 3.00 or v > 3.55:
+                    watch += 1
+                    flagged.append({"cell": idx, "voltage": round(v, 3), "diff_mv": round(diff_mv, 1), "level": "WATCH"})
+                else:
+                    normal += 1
+            result["checks"]["cell_pack"] = {
+                "cell_count": len(normalized),
+                "min_v": round(min_v, 3),
+                "avg_v": round(avg_v, 3),
+                "max_v": round(max_v, 3),
+                "delta_mv": delta_mv,
+                "normal_count": normal,
+                "watch_count": watch,
+                "warning_count": warning,
+                "flagged_cells": flagged[:20],
+            }
+
+    levels = [c["level"] for c in result["checks"].values() if isinstance(c, dict) and "level" in c]
+    if "cell_pack" in result["checks"]:
+        cp = result["checks"]["cell_pack"]
+        if cp["warning_count"] > 0:
+            levels.append("LOW")
+        elif cp["watch_count"] > 0:
+            levels.append("WATCH")
+    if "LOW" in levels:
+        result["overall_level"] = "LOW"
+    elif "WATCH" in levels:
+        result["overall_level"] = "WATCH"
+    elif levels:
+        result["overall_level"] = "NORMAL"
+    else:
+        result["overall_level"] = "UNKNOWN"
+    return result
+
+
+def calculate_ev_efficiency(
+    soc_start_percent: float,
+    soc_end_percent: float,
+    distance_km: float,
+    battery_capacity_kwh: float = 38.5,
+    baht_per_kwh: float = 4.50,
+) -> dict[str, Any]:
+    if not (0.0 <= soc_start_percent <= 100.0 and 0.0 <= soc_end_percent <= 100.0):
+        return {"status": "error", "error": "SOC values must be between 0 and 100."}
+    if soc_start_percent <= soc_end_percent:
+        return {"status": "error", "error": "soc_start_percent must be greater than soc_end_percent."}
+    if distance_km <= 0.0 or battery_capacity_kwh <= 0.0:
+        return {"status": "error", "error": "distance_km and battery_capacity_kwh must be > 0."}
+    energy_kwh = ((soc_start_percent - soc_end_percent) / 100.0) * battery_capacity_kwh
+    kwh_per_km = energy_kwh / distance_km
+    km_per_kwh = distance_km / energy_kwh
+    total_cost = energy_kwh * baht_per_kwh
+    baht_per_km = total_cost / distance_km
+    return {
+        "status": "ok",
+        "energy_used_kwh": round(energy_kwh, 3),
+        "kwh_per_km": round(kwh_per_km, 4),
+        "km_per_kwh": round(km_per_kwh, 2),
+        "kwh_per_100km": round(kwh_per_km * 100.0, 2),
+        "wh_per_km": round(kwh_per_km * 1000.0, 1),
+        "total_cost_baht": round(total_cost, 2),
+        "baht_per_km": round(baht_per_km, 3),
+    }
+
+
+def run_full_vehicle_check(device: str | None = None) -> dict[str, Any]:
+    return {
+        "connected_devices": connected_devices(),
+        "display": check_headunit_display(device),
+        "gps": check_gps_status(device),
+        "apps": check_installed_apps(device),
+        "launcher_health": check_launcher_health(device),
+    }
+
+
+TOOLS = [
+    {
+        "name": "check_headunit_display",
+        "description": "Read-only ADB check for Neta V Android version, ABI, screen size, and DPI.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {"device": {"type": "string", "description": "Optional ADB serial or IP:port"}},
+        },
+    },
+    {
+        "name": "check_gps_status",
+        "description": "Read-only ADB check via dumpsys location to see whether GPS_PROVIDER works on the head unit.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {"device": {"type": "string", "description": "Optional ADB serial or IP:port"}},
+        },
+    },
+    {
+        "name": "check_installed_apps",
+        "description": "List installed companion apps (Maps, Android Auto, CarPlay, Car Scanner) and NetaV Launcher.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {"device": {"type": "string", "description": "Optional ADB serial or IP:port"}},
+        },
+    },
+    {
+        "name": "check_launcher_health",
+        "description": "Inspect ADB crash buffer and NetaV Launcher local log for fatal exceptions.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {"device": {"type": "string", "description": "Optional ADB serial or IP:port"}},
+        },
+    },
+    {
+        "name": "evaluate_battery_health",
+        "description": "Evaluate real 12V aux voltage, HV SOH%, cell delta mV, BCU latency ms, and 112-cell LFP voltages.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "aux_12v_voltage": {"type": "number"},
+                "is_ready_or_charging": {"type": "boolean"},
+                "hv_soh_percent": {"type": "number"},
+                "hv_delta_mv": {"type": "integer"},
+                "bcu_latency_ms": {"type": "integer"},
+                "cell_voltages": {"type": "array", "items": {"type": "number"}},
+            },
+        },
+    },
+    {
+        "name": "calculate_ev_efficiency",
+        "description": "Calculate EV energy usage (kWh/km, km/kWh, kWh/100km, Wh/km) and electricity cost (THB/km).",
+        "inputSchema": {
+            "type": "object",
+            "required": ["soc_start_percent", "soc_end_percent", "distance_km"],
+            "properties": {
+                "soc_start_percent": {"type": "number"},
+                "soc_end_percent": {"type": "number"},
+                "distance_km": {"type": "number"},
+                "battery_capacity_kwh": {"type": "number", "default": 38.5},
+                "baht_per_kwh": {"type": "number", "default": 4.5},
+            },
+        },
+    },
+    {
+        "name": "run_full_vehicle_check",
+        "description": "Run all read-only ADB diagnostic checks (display, GPS, apps, launcher health) at once.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {"device": {"type": "string", "description": "Optional ADB serial or IP:port"}},
+        },
+    },
+]
+
+DISPATCH = {
+    "check_headunit_display": check_headunit_display,
+    "check_gps_status": check_gps_status,
+    "check_installed_apps": check_installed_apps,
+    "check_launcher_health": check_launcher_health,
+    "evaluate_battery_health": evaluate_battery_health,
+    "calculate_ev_efficiency": calculate_ev_efficiency,
+    "run_full_vehicle_check": run_full_vehicle_check,
+}
+
+
+def handle_request(req: dict[str, Any]) -> dict[str, Any] | None:
+    method = req.get("method")
+    req_id = req.get("id")
+    params = req.get("params") or {}
+
+    if method == "notifications/initialized":
+        return None
+    if method == "initialize":
+        return {
+            "jsonrpc": "2.0",
+            "id": req_id,
+            "result": {
+                "protocolVersion": PROTOCOL_VERSION,
+                "capabilities": {"tools": {}},
+                "serverInfo": {"name": SERVER_NAME, "version": SERVER_VERSION},
+            },
+        }
+    if method == "tools/list":
+        return {"jsonrpc": "2.0", "id": req_id, "result": {"tools": TOOLS}}
+    if method == "tools/call":
+        name = params.get("name")
+        args = params.get("arguments") or {}
+        fn = DISPATCH.get(name)
+        if not fn:
+            return {
+                "jsonrpc": "2.0",
+                "id": req_id,
+                "error": {"code": -32601, "message": f"Unknown tool: {name}"},
+            }
+        try:
+            payload = fn(**args)
+            return {
+                "jsonrpc": "2.0",
+                "id": req_id,
+                "result": {"content": [{"type": "text", "text": json.dumps(payload, ensure_ascii=False, indent=2)}]},
+            }
+        except Exception as exc:
+            return {
+                "jsonrpc": "2.0",
+                "id": req_id,
+                "result": {
+                    "isError": True,
+                    "content": [{"type": "text", "text": f"Tool error: {exc}"}],
+                },
+            }
+    if req_id is None:
+        return None
+    return {
+        "jsonrpc": "2.0",
+        "id": req_id,
+        "error": {"code": -32601, "message": f"Method not found: {method}"},
+    }
+
+
+def main() -> None:
+    for line in sys.stdin:
+        line = line.strip()
+        if not line:
+            continue
+        try:
+            req = json.loads(line)
+        except json.JSONDecodeError:
+            continue
+        resp = handle_request(req)
+        if resp is not None:
+            sys.stdout.write(json.dumps(resp, ensure_ascii=False) + "\n")
+            sys.stdout.flush()
+
+
+if __name__ == "__main__":
+    main()

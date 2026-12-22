@@ -1,0 +1,21 @@
+package com.netav.safelauncher
+
+import com.netav.safelauncher.util.VoiceAction
+import com.netav.safelauncher.util.VoiceCommandRouter
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+class VoiceCommandRouterTest {
+    @Test
+    fun parsesThaiAndEnglishDrivingCommands() {
+        assertEquals(VoiceAction.OPEN_MAPS, VoiceCommandRouter.parse("เปิดแผนที่หน่อย"))
+        assertEquals(VoiceAction.OPEN_BATTERY, VoiceCommandRouter.parse("เช็คแบต 112 เซลล์"))
+        assertEquals(VoiceAction.OPEN_EFFICIENCY, VoiceCommandRouter.parse("ดูค่าไฟวันนี้"))
+        assertEquals(VoiceAction.OPEN_GPS_CHECK, VoiceCommandRouter.parse("เช็ค gps"))
+        assertEquals(VoiceAction.OPEN_DIM, VoiceCommandRouter.parse("หรี่แสงลงหน่อย"))
+        assertEquals(VoiceAction.MEDIA_NEXT, VoiceCommandRouter.parse("เพลงถัดไป"))
+        assertEquals(VoiceAction.MEDIA_PLAY_PAUSE, VoiceCommandRouter.parse("เล่นเพลง"))
+        assertEquals(VoiceAction.OPEN_SPORT_REGEN, VoiceCommandRouter.parse("sport mode"))
+        assertEquals(VoiceAction.UNKNOWN, VoiceCommandRouter.parse("วันนี้อากาศดีไหม"))
+    }
+}

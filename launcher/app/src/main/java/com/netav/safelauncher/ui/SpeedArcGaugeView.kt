@@ -27,6 +27,15 @@ class SpeedArcGaugeView @JvmOverloads constructor(
     private var gpsStatus: HealthStatus = HealthStatus.UNKNOWN
 
     private val arcRect = RectF()
+    private val backingPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.FILL
+        color = Color.parseColor("#CC070809")
+    }
+    private val rimPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeWidth = 1.5f
+        color = Color.parseColor("#2A2F37")
+    }
     private val trackPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
         strokeCap = Paint.Cap.BUTT
@@ -84,6 +93,9 @@ class SpeedArcGaugeView @JvmOverloads constructor(
         val cx = width / 2f
         val cy = height / 2f
         val size = min(width, height).toFloat()
+        val backingR = min(width, height) / 2f - 2f
+        canvas.drawCircle(cx, cy, backingR, backingPaint)
+        canvas.drawCircle(cx, cy, backingR, rimPaint)
         val outerR = arcRect.width() / 2f + trackPaint.strokeWidth * 1.15f
         val innerR = arcRect.width() / 2f + trackPaint.strokeWidth * 0.45f
 

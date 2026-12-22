@@ -33,11 +33,14 @@
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
                 android:layout_marginStart="8dp"
+                android:layout_marginEnd="8dp"
+                android:ellipsize="end"
                 android:fontFamily="monospace"
-                android:text="00 · NETA V · 1P112S · 38.5 KWH"
+                android:maxLines="1"
+                android:text="00 · NETA V · 38.5 KWH"
                 android:textColor="@color/ev_text_secondary"
                 android:textSize="10sp"
-                android:letterSpacing="0.16" />
+                android:letterSpacing="0.08" />
 
             <TextView
                 android:id="@+id/statusPill"
@@ -580,7 +583,7 @@
             android:padding="4dp"
             android:clipToPadding="false" />
 
-        <!-- Compact Media Bar -->
+        <!-- Compact Media + 1-Tap Voice (Speech-to-Text) Bar -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="40dp"
@@ -588,18 +591,35 @@
             android:background="@drawable/bg_card_slate"
             android:gravity="center_vertical"
             android:orientation="horizontal"
-            android:paddingStart="12dp"
+            android:paddingStart="6dp"
             android:paddingEnd="4dp">
+
+            <TextView
+                android:id="@+id/btnVoiceTalk"
+                android:layout_width="wrap_content"
+                android:layout_height="32dp"
+                android:background="@drawable/bg_tile_cyan"
+                android:clickable="true"
+                android:focusable="true"
+                android:fontFamily="monospace"
+                android:gravity="center"
+                android:paddingStart="12dp"
+                android:paddingEnd="12dp"
+                android:text="🎤 พูดสั่งงาน"
+                android:textColor="@color/ev_paper_ink"
+                android:textSize="11sp"
+                android:textStyle="bold" />
 
             <TextView
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
+                android:layout_marginStart="10dp"
                 android:fontFamily="monospace"
                 android:text="MEDIA"
                 android:textColor="@color/ev_text_muted"
                 android:textSize="10sp"
-                android:letterSpacing="0.18" />
+                android:letterSpacing="0.14" />
 
             <TextView
                 android:id="@+id/btnMediaPrev"

@@ -1,9 +1,12 @@
 package com.netav.safelauncher
 
 import android.Manifest
+import android.app.Activity
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Bundle
 import android.provider.Settings
+import android.speech.RecognizerIntent
 import android.view.View
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -24,6 +27,8 @@ import com.netav.safelauncher.util.CrashLogger
 import com.netav.safelauncher.util.GpsSnapshot
 import com.netav.safelauncher.util.GpsSpeedHelper
 import com.netav.safelauncher.util.MediaControlHelper
+import com.netav.safelauncher.util.VoiceAction
+import com.netav.safelauncher.util.VoiceCommandRouter
 import java.util.Locale
 
 class MainActivity : AppCompatActivity() {
@@ -255,9 +260,12 @@ class MainActivity : AppCompatActivity() {
         }
 
         findViewById<View>(R.id.btnLogs).setOnClickListener {
-            SafeDialogs.showLogsDialog(this)
+            SafeDialogs.showLogsDialog(this, prefs)
         }
 
+        findViewById<View>(R.id.btnVoiceTalk).setOnClickListener {
+            startVoiceInput()
+        }
         findViewById<View>(R.id.btnMediaPrev).setOnClickListener {
             MediaControlHelper.sendPrevious(this)
         }
@@ -396,7 +404,54 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private fun startVoiceInput() {
+        try {
+            val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE, "th-TH")
+                putExtra(RecognizerIntent.EXTRA_PROMPT, "พูดคำสั่ง เช่น แผนที่ / เช็คแบต / ค่าไฟ / หรี่แสง")
+            }
+            @Suppress("DEPRECATION")
+            startActivityForResult(intent, REQ_VOICE)
+        } catch (e: Exception) {
+            CrashLogger.warn(this, "Speech recognizer unavailable", e)
+            Toast.makeText(this, "จอนี้ยังไม่มี Speech-to-Text engine (Google Voice)", Toast.LENGTH_LONG).show()
+        }
+    }
+
+    @Suppress("DEPRECATION")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == REQ_VOICE && resultCode == Activity.RESULT_OK) {
+            val spoken = data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
+            CrashLogger.info(this, "Voice transcript: $spoken")
+            if (!spoken.isNullOrBlank()) {
+                handleVoiceCommand(spoken)
+            }
+        }
+    }
+
+    private fun handleVoiceCommand(spoken: String) {
+        when (VoiceCommandRouter.parse(spoken)) {
+            VoiceAction.OPEN_MAPS -> findViewById<View>(R.id.btnMaps).performClick()
+            VoiceAction.OPEN_WIFI -> findViewById<View>(R.id.btnWifi).performClick()
+            VoiceAction.OPEN_BATTERY -> findViewById<View>(R.id.btnBatteryHealth).performClick()
+            VoiceAction.OPEN_EFFICIENCY -> findViewById<View>(R.id.btnEfficiency).performClick()
+            VoiceAction.OPEN_GPS_CHECK -> speedGauge.performClick()
+            VoiceAction.OPEN_DIM -> findViewById<View>(R.id.btnExtraDim).performClick()
+            VoiceAction.OPEN_SPORT_REGEN -> findViewById<View>(R.id.btnSportRegen).performClick()
+            VoiceAction.OPEN_ANDROID_AUTO -> findViewById<View>(R.id.btnAndroidAuto).performClick()
+            VoiceAction.OPEN_CARPLAY -> findViewById<View>(R.id.btnCarPlay).performClick()
+            VoiceAction.OPEN_STOCK_HOME -> repo.safeOpenStockHome(this)
+            VoiceAction.MEDIA_PLAY_PAUSE -> MediaControlHelper.sendPlayPause(this)
+            VoiceAction.MEDIA_NEXT -> MediaControlHelper.sendNext(this)
+            VoiceAction.MEDIA_PREV -> MediaControlHelper.sendPrevious(this)
+            VoiceAction.UNKNOWN -> Toast.makeText(this, "แปลงเสียงได้: \"$spoken\"", Toast.LENGTH_LONG).show()
+        }
+    }
+
     companion object {
         private const val REQ_LOCATION = 1001
+        private const val REQ_VOICE = 1002
     }
 }

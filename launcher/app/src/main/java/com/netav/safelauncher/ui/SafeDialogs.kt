@@ -576,12 +576,12 @@ object SafeDialogs {
             .show()
     }
 
-    fun showLogsDialog(context: Context) {
+    fun showLogsDialog(context: Context, prefs: SafeLauncherPrefs? = null) {
         val view = LayoutInflater.from(context).inflate(R.layout.dialog_logs, null)
         val txt = view.findViewById<TextView>(R.id.txtLogsContent)
         txt.text = CrashLogger.readLogs(context)
 
-        AlertDialog.Builder(context, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+        val builder = AlertDialog.Builder(context, android.R.style.Theme_DeviceDefault_Dialog_Alert)
             .setTitle("บันทึกการทำงาน / Crash Log")
             .setView(view)
             .setNeutralButton("ล้าง Log") { _, _ ->
@@ -589,6 +589,65 @@ object SafeDialogs {
                 Toast.makeText(context, "ล้าง Log แล้ว", Toast.LENGTH_SHORT).show()
             }
             .setPositiveButton("ปิด", null)
+        if (prefs != null) {
+            builder.setNegativeButton("ตั้งค่า API Key") { _, _ ->
+                showApiKeyDialog(context, prefs)
+            }
+        }
+        builder.show()
+    }
+
+    fun showApiKeyDialog(context: Context, prefs: SafeLauncherPrefs) {
+        val container = android.widget.LinearLayout(context).apply {
+            orientation = android.widget.LinearLayout.VERTICAL
+            val pad = (18 * context.resources.displayMetrics.density).toInt()
+            setPadding(pad, pad, pad, pad)
+        }
+
+        val info = TextView(context).apply {
+            text = "ใส่ API Key หลังติดตั้งแอปได้เอง (เก็บไว้เฉพาะในเครื่องนี้ ไม่ฝังในโค้ด/Git)\nสถานะปัจจุบัน: ${prefs.maskedApiKey()}"
+            textSize = 12f
+        }
+        val edtBaseUrl = EditText(context).apply {
+            hint = "Endpoint URL (เช่น https://generativelanguage.googleapis.com)"
+            setText(prefs.apiBaseUrl)
+            isSingleLine = true
+        }
+        val edtModel = EditText(context).apply {
+            hint = "Model (ไม่บังคับ)"
+            setText(prefs.apiModel)
+            isSingleLine = true
+        }
+        val edtKey = EditText(context).apply {
+            hint = "วาง API Key ใหม่ (เว้นว่างถ้าไม่ต้องการเปลี่ยน)"
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+            isSingleLine = true
+        }
+
+        container.addView(info)
+        container.addView(edtBaseUrl)
+        container.addView(edtModel)
+        container.addView(edtKey)
+
+        AlertDialog.Builder(context, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+            .setTitle("ตั้งค่า API / Harness Key (Local)")
+            .setView(container)
+            .setNeutralButton("ลบ Key") { _, _ ->
+                prefs.apiKey = ""
+                CrashLogger.info(context, "User cleared local API key")
+                Toast.makeText(context, "ลบ API Key ในเครื่องแล้ว", Toast.LENGTH_SHORT).show()
+            }
+            .setNegativeButton("ยกเลิก", null)
+            .setPositiveButton("บันทึก") { _, _ ->
+                prefs.apiBaseUrl = edtBaseUrl.text.toString()
+                prefs.apiModel = edtModel.text.toString()
+                val newKey = edtKey.text.toString().trim()
+                if (newKey.isNotEmpty()) {
+                    prefs.apiKey = newKey
+                }
+                CrashLogger.info(context, "Saved local API settings (hasKey=${prefs.apiKey.isNotEmpty()})")
+                Toast.makeText(context, "บันทึกการตั้งค่า API แล้ว (${prefs.maskedApiKey()})", Toast.LENGTH_SHORT).show()
+            }
             .show()
     }
 }

@@ -234,6 +234,28 @@ class SafeLauncherPrefs(context: Context) {
         prefs.edit().remove(KEY_CELL_VOLTAGES).putBoolean(KEY_CELL_IS_SAMPLE, false).apply()
     }
 
+    /** Optional user-entered API / Harness settings (stored locally on device, never in Git). */
+    var apiBaseUrl: String
+        get() = prefs.getString(KEY_API_BASE_URL, "") ?: ""
+        set(value) = prefs.edit().putString(KEY_API_BASE_URL, value.trim()).apply()
+
+    var apiModel: String
+        get() = prefs.getString(KEY_API_MODEL, "") ?: ""
+        set(value) = prefs.edit().putString(KEY_API_MODEL, value.trim()).apply()
+
+    var apiKey: String
+        get() = prefs.getString(KEY_API_KEY, "") ?: ""
+        set(value) = prefs.edit().putString(KEY_API_KEY, value.trim()).apply()
+
+    fun maskedApiKey(): String {
+        val k = apiKey
+        return when {
+            k.isEmpty() -> "ยังไม่ตั้งค่า"
+            k.length <= 6 -> "••••••"
+            else -> "••••••${k.takeLast(4)}"
+        }
+    }
+
     companion object {
         const val PREFS_NAME = "netav_safe_launcher_prefs"
         const val DEFAULT_MARGIN_TOP_DP = 16
@@ -265,6 +287,9 @@ class SafeLauncherPrefs(context: Context) {
         private const val KEY_BATTERY_RECORDS = "battery_records_json"
         private const val KEY_CELL_VOLTAGES = "hv_cell_voltages_json"
         private const val KEY_CELL_IS_SAMPLE = "hv_cell_is_sample"
+        private const val KEY_API_BASE_URL = "user_api_base_url"
+        private const val KEY_API_MODEL = "user_api_model"
+        private const val KEY_API_KEY = "user_api_key"
 
         fun clampDimPercent(percent: Int): Int = percent.coerceIn(0, MAX_EXTRA_DIM_PERCENT)
 

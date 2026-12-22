@@ -1,0 +1,41 @@
+package com.netav.safelauncher.util
+
+enum class VoiceAction {
+    OPEN_MAPS,
+    OPEN_WIFI,
+    OPEN_BATTERY,
+    OPEN_EFFICIENCY,
+    OPEN_GPS_CHECK,
+    OPEN_DIM,
+    OPEN_SPORT_REGEN,
+    OPEN_ANDROID_AUTO,
+    OPEN_CARPLAY,
+    OPEN_STOCK_HOME,
+    MEDIA_PLAY_PAUSE,
+    MEDIA_NEXT,
+    MEDIA_PREV,
+    UNKNOWN
+}
+
+object VoiceCommandRouter {
+    fun parse(spokenText: String?): VoiceAction {
+        val t = spokenText?.trim()?.lowercase().orEmpty()
+        if (t.isEmpty()) return VoiceAction.UNKNOWN
+        return when {
+            listOf("แผนที่", "นำทาง", "maps", "map").any { t.contains(it) } -> VoiceAction.OPEN_MAPS
+            listOf("ไวไฟ", "เน็ต", "wifi", "hotspot").any { t.contains(it) } -> VoiceAction.OPEN_WIFI
+            listOf("แบต", "เซลล์", "bcu", "soh", "battery").any { t.contains(it) } -> VoiceAction.OPEN_BATTERY
+            listOf("ค่าไฟ", "สิ้นเปลือง", "กิโลวัตต์", "kwh", "efficiency").any { t.contains(it) } -> VoiceAction.OPEN_EFFICIENCY
+            listOf("จีพีเอส", "gps", "พิกัด", "ดาวเทียม").any { t.contains(it) } -> VoiceAction.OPEN_GPS_CHECK
+            listOf("หรี่แสง", "มืด", "ลดแสง", "dim").any { t.contains(it) } -> VoiceAction.OPEN_DIM
+            listOf("สปอร์ต", "รีเจน", "sport", "regen").any { t.contains(it) } -> VoiceAction.OPEN_SPORT_REGEN
+            listOf("android auto", "แอนดรอยด์ออโต้").any { t.contains(it) } -> VoiceAction.OPEN_ANDROID_AUTO
+            listOf("carplay", "คาร์เพลย์").any { t.contains(it) } -> VoiceAction.OPEN_CARPLAY
+            listOf("หน้าเดิม", "home", "โฮม").any { t.contains(it) } -> VoiceAction.OPEN_STOCK_HOME
+            listOf("ถัดไป", "ข้ามเพลง", "next").any { t.contains(it) } -> VoiceAction.MEDIA_NEXT
+            listOf("ก่อนหน้า", "ย้อนเพลง", "prev", "previous").any { t.contains(it) } -> VoiceAction.MEDIA_PREV
+            listOf("เล่น", "หยุด", "เพลง", "play", "pause").any { t.contains(it) } -> VoiceAction.MEDIA_PLAY_PAUSE
+            else -> VoiceAction.UNKNOWN
+        }
+    }
+}
