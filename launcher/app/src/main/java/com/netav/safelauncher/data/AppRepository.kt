@@ -146,6 +146,37 @@ class AppRepository(private val context: Context) {
     private fun takeIfInstalled(pkg: String?): String? =
         if (isPackageInstalled(pkg)) pkg else null
 
+    /** Open Maps zoomed straight onto current VK-162 / GPS fix (e.g., Organic Maps z=16) with safe fallback. */
+    fun safeOpenMapsAtLocation(
+        hostContext: Context,
+        packageName: String?,
+        lat: Double?,
+        lon: Double?,
+        zoom: Int = 16,
+        fallbackMessage: String
+    ): Boolean {
+        if (packageName.isNullOrBlank()) {
+            Toast.makeText(hostContext, fallbackMessage, Toast.LENGTH_LONG).show()
+            return false
+        }
+        if (lat != null && lon != null && (packageName.startsWith("app.organicmaps") || packageName.startsWith("net.osmand") || packageName == "com.google.android.apps.maps")) {
+            try {
+                val uri = Uri.parse(
+                    String.format(java.util.Locale.US, "geo:%.6f,%.6f?z=%d", lat, lon, zoom.coerceIn(10, 19))
+                )
+                val intent = Intent(Intent.ACTION_VIEW, uri).apply {
+                    setPackage(packageName)
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
+                hostContext.startActivity(intent)
+                return true
+            } catch (e: Exception) {
+                CrashLogger.warn(hostContext, "geo: zoom launch failed for $packageName", e)
+            }
+        }
+        return safeLaunchPackage(hostContext, packageName, fallbackMessage)
+    }
+
     fun safeLaunchPackage(hostContext: Context, packageName: String?, fallbackMessage: String): Boolean {
         if (packageName.isNullOrBlank()) {
             Toast.makeText(hostContext, fallbackMessage, Toast.LENGTH_LONG).show()
@@ -256,6 +287,7 @@ class AppRepository(private val context: Context) {
 
         val MAPS_CANDIDATES = listOf(
             "com.waze",
+            "app.organicmaps.web",
             "app.organicmaps",
             "com.google.android.apps.maps",
             "com.huawei.maps.app",

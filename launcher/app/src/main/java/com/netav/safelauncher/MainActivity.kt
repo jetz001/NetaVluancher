@@ -324,10 +324,14 @@ class MainActivity : AppCompatActivity() {
         findViewById<View>(R.id.btnMaps).apply {
             setOnClickListener {
                 val pkg = repo.detectMapsPackage(prefs.boundMapsPackage, allApps)
-                repo.safeLaunchPackage(
+                val loc = lastGpsSnapshot.lastLocation
+                repo.safeOpenMapsAtLocation(
                     this@MainActivity,
                     pkg,
-                    "ยังไม่พบแอปแผนที่ (Google Maps / Waze / OsmAnd) — กดค้างเพื่อเลือกเอง"
+                    loc?.latitude,
+                    loc?.longitude,
+                    zoom = 16,
+                    fallbackMessage = "ยังไม่พบแอปแผนที่ (Organic Maps / Waze / OsmAnd) — กดค้างเพื่อเลือกเอง"
                 )
             }
             setOnLongClickListener {
