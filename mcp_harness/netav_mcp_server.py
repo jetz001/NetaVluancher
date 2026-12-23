@@ -338,6 +338,44 @@ def open_car_app(target: str, device: str | None = None) -> dict[str, Any]:
     }
 
 
+def reverse_geocode_location(lat: float, lon: float, lang: str = "th") -> dict[str, Any]:
+    """Convert (lat, lon) into a concise Thai/English place name using free OpenStreetMap Nominatim (no API key)."""
+    if not (-90.0 <= lat <= 90.0 and -180.0 <= lon <= 180.0):
+        return {"status": "error", "error": "Invalid lat/lon range."}
+    import urllib.parse
+    import urllib.request
+
+    params = urllib.parse.urlencode(
+        {"format": "jsonv2", "lat": f"{lat:.6f}", "lon": f"{lon:.6f}", "zoom": "16", "accept-language": lang}
+    )
+    url = f"https://nominatim.openstreetmap.org/reverse?{params}"
+    req = urllib.request.Request(
+        url,
+        headers={"User-Agent": "NetaVSafeLauncherMCP/1.0 (https://github.com/jetz001/NetaVluancher)"},
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=8) as resp:
+            data = json.loads(resp.read().decode("utf-8"))
+        addr = data.get("address") or {}
+        parts = [
+            addr.get("road") or addr.get("neighbourhood") or "",
+            addr.get("suburb") or addr.get("village") or "",
+            addr.get("city_district") or addr.get("county") or "",
+            addr.get("state") or addr.get("city") or "",
+        ]
+        short = " · ".join([p for p in dict.fromkeys(parts) if p][:3]) or data.get("display_name", "")
+        return {
+            "status": "ok",
+            "provider": "openstreetmap_nominatim_free",
+            "lat": lat,
+            "lon": lon,
+            "place_text": short,
+            "display_name": data.get("display_name", ""),
+        }
+    except Exception as exc:
+        return {"status": "error", "error": str(exc)}
+
+
 def run_full_vehicle_check(device: str | None = None) -> dict[str, Any]:
     return {
         "connected_devices": connected_devices(),
@@ -436,6 +474,19 @@ TOOLS = [
         },
     },
     {
+        "name": "reverse_geocode_location",
+        "description": "Convert real GPS (lat, lon) into a concise Thai place name using free OpenStreetMap Nominatim (no API key needed).",
+        "inputSchema": {
+            "type": "object",
+            "required": ["lat", "lon"],
+            "properties": {
+                "lat": {"type": "number"},
+                "lon": {"type": "number"},
+                "lang": {"type": "string", "default": "th"},
+            },
+        },
+    },
+    {
         "name": "run_full_vehicle_check",
         "description": "Run all read-only ADB diagnostic checks (display, GPS, apps, launcher health) at once.",
         "inputSchema": {
@@ -454,6 +505,7 @@ DISPATCH = {
     "calculate_ev_efficiency": calculate_ev_efficiency,
     "media_control": media_control,
     "open_car_app": open_car_app,
+    "reverse_geocode_location": reverse_geocode_location,
     "run_full_vehicle_check": run_full_vehicle_check,
 }
 
