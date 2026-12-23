@@ -137,6 +137,13 @@ class MainActivity : AppCompatActivity() {
                 }
             }
             runOnUiThread {
+                if (loc == null) {
+                    txtLiveLocation.text = when (snap.overallStatus) {
+                        HealthStatus.WATCH -> "⌖ กำลังค้นหาสัญญาณ GPS..."
+                        HealthStatus.NORMAL -> "⌖ กำลังอ่านชื่อสถานที่..."
+                        else -> "⌖ ไม่สามารถใช้งาน GPS"
+                    }
+                }
                 speedGauge.update(snap.speedKmh, snap.overallStatus)
                 refreshStatusPill()
                 if (liveTripTracker.isActive()) {
