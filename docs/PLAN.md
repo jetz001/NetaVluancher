@@ -23,12 +23,12 @@ flowchart LR
 |---|---|---|
 | **Phase 0** | `scripts/collect_headunit_diag.ps1` (อ่าน `wm size`, `wm density`, `dumpsys window windows`, `dumpsys location`, `pm list packages`, `logcat -d -b crash`) | ✅ เสร็จแล้ว |
 | **Phase 1** | Coexist Safe Launcher (`minSdk 26`, `targetSdk 29`), **Zen Glassmorphism + Neta V X-Ray Hero**, **Extra-Dim `0–80%`**, **ตัวเช็ค GPS จริง**, EV Efficiency & ค่าไฟหลายเรท, แบต 12V & **112 เซลล์ (`1P112S` เขียว/เหลือง/แดง)**, **API Key ใส่เองในเครื่อง**, **ปุ่มพูดสั่งงานภาษาไทย + ลบ `netav_ptt.m4a` ใน `finally {}`**, **`Waze` / `Organic Maps` / `Petal Maps` auto-detect**, **`Brave` / `Kiwi` browser priority**, **`PugEV` / `PlugShare` & `LINE` (QR sub-device login) voice shortcuts & Waze deep link** | ✅ เสร็จแล้ว |
-| **Phase 2** | **Media Control Bar + `MediaSessionListenerService`** (แสดงชื่อคลิป/เพลงสดจาก Brave background YouTube / Spotify / Radio + คุม Play/Pause/Prev/Next), **ELM327 Bluetooth SPP (Read-Only guard)** อ่าน `AT RV` (12V) + BCU `ms` + UDS Mode 22 parser, **SQLite 4 ตาราง (`NetaVDatabaseHelper.kt` + migrate ใน `MainActivity.onCreate` + CSV export, ~1.2 MB/ปี, ไม่ต้องใช้ Vector DB)**, **Eager-Start Auto-Trip + Quality-Filter (`< 0.3 กม.`) + pure-Kotlin Checkpoint (`LiveTripTracker.kt`)**, **MCP Harness 12 tools** (`netav_mcp_server.py` + `reverse_geocode_location` + `check/set_floating_mic_overlay` + `"line"` allowlist, **10/10 tests**), **GitHub Actions `latest/app-debug.apk`** | ✅ เสร็จแล้ว |
+| **Phase 2** | **Media Control Bar + `MediaSessionListenerService`** (แสดงชื่อคลิป/เพลงสดจาก Brave background YouTube / Spotify / Radio + คุม Play/Pause/Prev/Next), **ELM327 Bluetooth SPP (Read-Only guard)** อ่าน `AT RV` (12V) + BCU `ms` + UDS Mode 22 parser, **SQLite 4 ตาราง (`NetaVDatabaseHelper.kt` + migrate ใน `MainActivity.onCreate` + CSV export, ~1.2 MB/ปี, ไม่ต้องใช้ Vector DB)**, **Eager-Start Auto-Trip + Quality-Filter (`< 0.3 กม.`) + pure-Kotlin Checkpoint (`LiveTripTracker.kt`)**, **MCP Harness 13 tools** (`netav_mcp_server.py` + `reverse_geocode_location` + `get_weather_forecast` + `check/set_floating_mic_overlay` + `"line"` allowlist, **11/11 tests**), **GitHub Actions `latest/app-debug.apk`** | ✅ เสร็จแล้ว |
 | **CC Safety** | [docs/SAFETY_BOUNDARIES.md](SAFETY_BOUNDARIES.md) — เขตต้องห้ามที่ AI/โค้ดห้ามเข้า | ✅ เสร็จแล้ว |
 | **Testing Gate** | จอ Neta V จริง: `alps/ac8257_demo`, **Android 9 (API 28)**, `arm64-v8a`, `1080×1920`, `240 dpi`, top `252 px` / bottom AC `160 px`, margin `12/12 dp`, brightness `10/255`, **ไม่มี `gps_drv`**, ไม่มี Native AA, ไม่มี GMS/Google Voice, ว่าง `48 GB / 53 GB` | ✅ เสร็จแล้ว (2026-12-22) |
 | **VK-162 Ready** | `NmeaParser.kt` + `NmeaParserTest.kt`, `ReverseGeocoder.kt` (Nominatim ฟรี ภาษาไทย **`ต./อ./จ.` / `กทม.`**, fallback **`⌖ ไม่สามารถใช้งาน GPS`**), `res/xml/device_filter.xml` (`VID 0x1546 = 5446`, `PID 0x01a7 = 423`), MCP `reverse_geocode_location` + HTTP Hub `"อยู่ที่ไหน"` route | ✅ โค้ดพร้อม / ⏳ รอเสียบจริง |
 | **Phase 3** | **Auto พัดลมแอร์ Macro (Opt-in)** — เก็บพิกัดปุ่มแถบแอร์ `160 px` ด้วย `uiautomator dump` + เน้นคุมระดับพัดลม (`เบา/กลาง/แรง/เย็นเร็ว`) คู่เซ็นเซอร์ **`Xiaomi Mijia LYWSD03MMC` BLE (~฿159–฿195)** หรือ **`TEMPer USB` (~฿342–฿456)**, จับคู่ **ELM327 BT** + เก็บ UDS Mode 22 PID เฉพาะ Neta V, Optional `open-headunit` portrait adaptation | 🔄 กำลังทำ |
-| **Phase 4** | HTTP MCP Hub (`netav_mcp_http_hub.py`) + 3-tier LLM Fallback (`llm_fallback.py`: OpenRouter → Gemini → Local MCP) + updated `SYSTEM_PROMPT`, **Opt-in `FloatingMicService` (`52dp` translucent draggable bubble, Default: `OFF`, toggle อยู่ใน `SETTING`)**, Optional Wake-Word **`"เนต้าวี"` Toggle** (Default: **OFF**, on-device), แผนเสริม: **`POST /backup` (sync CSV/JSON → Google Drive ฝั่ง Hub โดยไม่ลง GMS)**, **EV Charger MCP (`Overpass`/`OpenChargeMap` ตามโครง OCPI 2.2.1)**, **`Open-Meteo` Weather MCP**, Optional `NetaV Companion` ฝั่งมือถือ | 🔄 กำลังทำ |
+| **Phase 4** | HTTP MCP Hub (`netav_mcp_http_hub.py`) + 3-tier LLM Fallback (`llm_fallback.py`: OpenRouter → Gemini → Local MCP) + updated `SYSTEM_PROMPT`, **Voice VAD + กรองนอยด์ + คลื่นเสียง 18 แท่ง (`VoiceVadController.kt` + `VoiceWaveformView.kt`, calibration 300ms, cancel 5s, auto-send silence 1.8s / max 10s)**, **Hub Thai TTS (`synthesize_tts_mp3()` + `POST /tts` + `want_tts` + `TtsPlayerHelper.kt` เล่นผ่าน `MediaPlayer` ลบไฟล์ชั่วคราวทันที)**, **Open-Meteo Weather MCP (`get_weather_forecast`) + `WeatherHelper.kt` แสดงต่อท้ายที่อยู่ใต้ตัวนาฬิกา (`31°C ☀️`)**, **`POST /backup` (`backups/YYYY-MM-DD/`, max 5 MB) + หน้าเว็บ Hub `GET /` สำหรับ Brave (ลิงก์ Google Drive ไม่ลง GMS)**, **Opt-in `FloatingMicService` (`52dp` translucent draggable bubble, Default: `OFF`, toggle อยู่ใน `SETTING`)**, Optional Wake-Word **`"เนต้าวี"` Toggle** (Default: **OFF**, on-device), อนาคต: **อัปเกรด `edge-tts` (`th-TH-PremwadeeNeural` / `Niwat`) เป็นตัวหลัก + `translate_tts` fallback**, **EV Charger MCP (`Overpass`/`OpenChargeMap` ตามโครง OCPI 2.2.1)**, Optional `NetaV Companion` ฝั่งมือถือ | 🔄 กำลังทำ (แกนหลักเสร็จแล้ว รอเทสต์บนรถ) |
 
 ---
 
@@ -71,7 +71,11 @@ flowchart LR
    adb shell dumpsys media_session
    ```
    - เปิด **Brave → Settings → Media → Background play** และเปิดสิทธิ์ **Notification Access** ให้ `NetaV Media Title Reader`
-8. **บันทึกผลลัพธ์กลับเข้าไฟล์นี้แล้ว `git commit` + `git push origin main`** เพื่อให้เครื่องหลักดึงความจำต่อได้ทันที!
+8. **ทดสอบ Voice VAD + Hub Thai TTS + Open-Meteo + Brave Hub Page:**
+   - รัน Hub บน PC/Notebook: `cd mcp_harness && py netav_mcp_http_hub.py`
+   - เปิด `http://<IP ของ PC>:8765` ใน **Brave** บนรถ → ยืนยันเห็นสถานะ `ONLINE` และลิงก์ `drive.google.com`
+   - กดปุ่มพูดใน Launcher → ถาม `"ฝนจะตกไหม"` หรือ `"เช็คจีพีเอส"` → ยืนยันเห็นคลื่นเสียง, ส่งอัตโนมัติหลังเงียบ 1.8s, และ**อ่านคำตอบภาษาไทยออกลำโพงรถ**
+9. **บันทึกผลลัพธ์กลับเข้าไฟล์นี้แล้ว `git commit` + `git push origin main`** เพื่อให้เครื่องหลักดึงความจำต่อได้ทันที!
 
 ---
 
@@ -81,7 +85,7 @@ flowchart LR
 - **ห้าม** เขียน/ส่งคำสั่งเข้า CAN bus / ECU ขับขี่ (บล็อก UDS `10/11/14/27/2E/2F/31/34/36/3D`)
 - **ห้าม** ปิด/ลบ OEM Launcher, กล้องถอยหลัง, หรือแถบแอร์
 - **ห้าม** ฝัง API Key ในโค้ดหรือ push ขึ้น GitHub
-- **Voice Temp Audio:** `cacheDir/netav_ptt.m4a` (max 10s, ~40 KB) ถูกลบใน `finally {}` หลังส่ง API ทุกครั้ง
+- **Voice & TTS Temp Audio:** `cacheDir/netav_ptt.m4a` (max 10s, ~40 KB) ถูกลบใน `finally {}` หลังส่ง API ทุกครั้ง; `cacheDir/netav_tts_reply.mp3` ถูกลบทันทีหลังเล่นจบ/ปิด popup (`TtsPlayerHelper.stop()`)
 - **Storage:** SQLite (~1.2 MB/ปี บนพื้นที่ว่าง `48 GB`) — **ไม่ต้องใช้ Embedding / Vector DB**
 - **Developer Mode Warning:** ห้ามต่อ Wi-Fi สาธารณะขณะเปิด Wireless ADB
 - **Coexist Mode:** ไม่มี `CATEGORY_HOME`, `BIND_ACCESSIBILITY_SERVICE`, `RECEIVE_BOOT_COMPLETED`, `android.uid.system` ใน Core v1–v2 (`SYSTEM_ALERT_WINDOW` ใช้เฉพาะ **`FloatingMicService`** แบบ **opt-in Default: OFF** เท่านั้น — ถ้ารีบูตแล้วสิทธิ์หลุดรัน `adb shell appops set com.netav.safelauncher SYSTEM_ALERT_WINDOW allow`)
