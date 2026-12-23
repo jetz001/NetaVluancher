@@ -130,6 +130,8 @@ flowchart LR
   3. **รอผู้ใช้ยืนยันรุ่นเซ็นเซอร์ก่อนเขียนโค้ด:** `Xiaomi Mijia LYWSD03MMC` (BLE ~฿159–฿195) หรือ `TEMPer USB` (~฿342–฿456)
 
 ### Task D: Backlog ในอนาคต (**ห้ามลงมือทำเองจนกว่าผู้ใช้จะสั่ง**)
+- **In-app Update ใน `SETTING → ระบบ & ตรวจสอบ`:** ดาวน์โหลด `latest/app-debug.apk` (~5.5 MB) จาก GitHub Releases ตรงบนจอรถแล้วเปิด installer (`ACTION_VIEW`) ไม่ต้องต่อ ADB ทุกครั้ง
+- **3-Finger Swipe ปรับพัดลมแอร์ (UX จาก Bee Launcher 1.2.3):** ปัดขวา=แรงขึ้น / ปัดซ้าย=เบาลง **ทำผ่านพิกัดปุ่มแถบแอร์ `160 px` หลัง `Task C` เท่านั้น — ห้ามแตะ CAN/BCM โดยตรง**
 - `search_vehicle_manual(query)` บน MCP Hub (ค้นจากไฟล์ PDF คู่มือ Neta V ใน `d:\DEV\NetaV\manuals\` — อยู่ใน `.gitignore`, ห้าม commit PDF ลิขสิทธิ์)
 - อัปเกรด `synthesize_tts_mp3()` เป็น `edge-tts` (`th-TH-PremwadeeNeural` / `th-TH-NiwatNeural`) เป็นตัวหลัก + `translate_tts` fallback
 - Boot Self-Check เงียบ ๆ (Default `OFF`)
