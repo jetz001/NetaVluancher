@@ -1,5 +1,6 @@
 package com.netav.safelauncher.service
 
+import android.app.Notification
 import android.content.ComponentName
 import android.content.Context
 import android.media.MediaMetadata
@@ -8,8 +9,15 @@ import android.media.session.MediaSessionManager
 import android.media.session.PlaybackState
 import android.provider.Settings
 import android.service.notification.NotificationListenerService
+import android.service.notification.StatusBarNotification
 import com.netav.safelauncher.util.CrashLogger
 import com.netav.safelauncher.util.MediaControlHelper
+
+data class LineNotificationMsg(
+    val sender: String,
+    val text: String,
+    val timestampMs: Long
+)
 
 data class ActiveMediaInfo(
     val title: String = "",
@@ -30,7 +38,44 @@ class MediaSessionListenerService : NotificationListenerService() {
         CrashLogger.info(this, "MediaSessionListenerService connected")
     }
 
+    override fun onNotificationPosted(sbn: StatusBarNotification?) {
+        super.onNotificationPosted(sbn)
+        if (!lineReaderEnabled || sbn == null) return
+        if (sbn.packageName != "jp.naver.line.android") return
+        val extras = sbn.notification?.extras ?: return
+        val sender = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString()?.trim().orEmpty()
+        val text = extras.getCharSequence(Notification.EXTRA_TEXT)?.toString()?.trim().orEmpty()
+        if (text.isEmpty() || text.contains("ข้อความใหม่")) return
+        recordLineMessage(sender.ifEmpty { "LINE" }, text.take(120), sbn.postTime)
+    }
+
     companion object {
+        private const val MAX_LINE_BUFFER = 8
+        private val lineBuffer = ArrayDeque<LineNotificationMsg>()
+
+        @Volatile
+        var lineReaderEnabled: Boolean = false
+
+        @Synchronized
+        fun recordLineMessage(sender: String, text: String, timestampMs: Long = System.currentTimeMillis()) {
+            val last = lineBuffer.firstOrNull()
+            if (last != null && last.sender == sender && last.text == text && (timestampMs - last.timestampMs) < 5_000L) {
+                return
+            }
+            lineBuffer.addFirst(LineNotificationMsg(sender, text, timestampMs))
+            while (lineBuffer.size > MAX_LINE_BUFFER) {
+                lineBuffer.removeLast()
+            }
+        }
+
+        @Synchronized
+        fun getRecentLineMessages(): List<LineNotificationMsg> = lineBuffer.toList()
+
+        @Synchronized
+        fun clearLineMessages() {
+            lineBuffer.clear()
+        }
+
         fun isNotificationAccessEnabled(context: Context): Boolean {
             return try {
                 val flat = Settings.Secure.getString(

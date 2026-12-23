@@ -111,6 +111,7 @@ class MainActivity : AppCompatActivity() {
         setContentView(R.layout.activity_main)
 
         prefs = SafeLauncherPrefs(this)
+        com.netav.safelauncher.service.MediaSessionListenerService.lineReaderEnabled = prefs.lineReaderEnabled
         dbHelper = com.netav.safelauncher.data.NetaVDatabaseHelper(this)
         dbHelper.migrateFromPrefsIfEmpty(prefs)
         repo = AppRepository(this)
@@ -1029,6 +1030,15 @@ class MainActivity : AppCompatActivity() {
             { prefs.rainHeadlightAlertEnabled = it }
         )
         bindToggle(
+            R.id.optSettingsLineReader,
+            R.id.txtLineReaderState,
+            { prefs.lineReaderEnabled },
+            { prefs.lineReaderEnabled = it }
+        ) { on ->
+            com.netav.safelauncher.service.MediaSessionListenerService.lineReaderEnabled = on
+            if (!on) com.netav.safelauncher.service.MediaSessionListenerService.clearLineMessages()
+        }
+        bindToggle(
             R.id.optSettingsMonthlyCost,
             R.id.txtMonthlyCostState,
             { prefs.monthlyCostEnabled },
@@ -1658,6 +1668,8 @@ class MainActivity : AppCompatActivity() {
                 prefs.ttsReplyEnabled = true
                 Toast.makeText(this, "🔊 เปิดเสียงอ่านคำตอบ AI ออกลำโพงแล้ว", Toast.LENGTH_SHORT).show()
             }
+            VoiceAction.READ_LINE_MESSAGES -> showRecentLineMessagesDialog()
+            VoiceAction.SHARE_LOCATION_LINE -> shareCurrentLocationToLine()
             VoiceAction.UNKNOWN -> {
                 if (prefs.apiBaseUrl.isNotBlank()) {
                     sendToMcpHub(spoken)
@@ -1666,6 +1678,82 @@ class MainActivity : AppCompatActivity() {
                 }
             }
         }
+    }
+
+    private fun shareCurrentLocationToLine() {
+        val loc = lastGpsSnapshot.lastLocation
+        val place = lastPlaceText.ifBlank { "ตำแหน่งปัจจุบัน" }
+        val text = if (loc != null) {
+            String.format(
+                Locale.US,
+                "ตอนนี้ผมอยู่ %s\nhttps://maps.google.com/?q=%.6f,%.6f",
+                place,
+                loc.latitude,
+                loc.longitude
+            )
+        } else {
+            "ตอนนี้ยังไม่พบพิกัด GPS ($place)"
+        }
+        try {
+            val send = Intent(Intent.ACTION_SEND).apply {
+                type = "text/plain"
+                putExtra(Intent.EXTRA_TEXT, text)
+                setPackage("jp.naver.line.android")
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            startActivity(send)
+        } catch (_: Exception) {
+            val fallback = Intent(Intent.ACTION_SEND).apply {
+                type = "text/plain"
+                putExtra(Intent.EXTRA_TEXT, text)
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            try {
+                startActivity(Intent.createChooser(fallback, "แชร์ตำแหน่ง"))
+            } catch (_: Exception) {
+                Toast.makeText(this, text, Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+
+    private fun showRecentLineMessagesDialog() {
+        if (!prefs.lineReaderEnabled) {
+            Toast.makeText(this, "เปิด 'อ่านแจ้งเตือน LINE ล่าสุด' ใน SETTING ก่อนครับ", Toast.LENGTH_LONG).show()
+            return
+        }
+        val msgs = com.netav.safelauncher.service.MediaSessionListenerService.getRecentLineMessages()
+        val timeFmt = java.text.SimpleDateFormat("HH:mm", Locale.US)
+        val body = if (msgs.isEmpty()) {
+            "ยังไม่มีข้อความ LINE เข้าล่าสุดครับ"
+        } else {
+            msgs.take(5).joinToString("\n\n") { m ->
+                "[${timeFmt.format(java.util.Date(m.timestampMs))}] ${m.sender}:\n${m.text}"
+            }
+        }
+        val spoken = if (msgs.isEmpty()) {
+            "ยังไม่มีข้อความไลน์เข้าครับ"
+        } else {
+            val latest = msgs.first()
+            "ไลน์ล่าสุดจาก ${latest.sender} บอกว่า ${latest.text}"
+        }
+        if (prefs.ttsReplyEnabled && prefs.apiBaseUrl.isNotBlank()) {
+            McpHubClient.requestTts(prefs.apiBaseUrl, prefs.apiKey, spoken) { b64 ->
+                if (!b64.isNullOrBlank()) {
+                    runOnUiThread { com.netav.safelauncher.util.TtsPlayerHelper.playBase64Mp3(this, b64) }
+                }
+            }
+        }
+        android.app.AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+            .setTitle("ข้อความ LINE ล่าสุด (RAM เท่านั้น)")
+            .setMessage(body)
+            .setPositiveButton("ปิด", null)
+            .setNeutralButton("📍 ส่งพิกัดกลับ") { _, _ -> shareCurrentLocationToLine() }
+            .setNegativeButton("ล้าง") { _, _ ->
+                com.netav.safelauncher.service.MediaSessionListenerService.clearLineMessages()
+                Toast.makeText(this, "ล้างข้อความ LINE ใน RAM แล้ว", Toast.LENGTH_SHORT).show()
+            }
+            .setOnDismissListener { com.netav.safelauncher.util.TtsPlayerHelper.stop() }
+            .show()
     }
 
     override fun onDestroy() {

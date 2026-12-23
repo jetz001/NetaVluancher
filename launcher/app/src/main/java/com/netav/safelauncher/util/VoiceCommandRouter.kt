@@ -21,6 +21,8 @@ enum class VoiceAction {
     MEDIA_PREV,
     MUTE_AI_TTS,
     UNMUTE_AI_TTS,
+    READ_LINE_MESSAGES,
+    SHARE_LOCATION_LINE,
     UNKNOWN
 }
 
@@ -35,6 +37,8 @@ object VoiceCommandRouter {
             listOf("เบราว์เซอร์", "เบราเซอร์", "เบรฟ", "brave", "กีวี", "kiwi", "เว็บ", "chrome", "browser").any { t.contains(it) } -> VoiceAction.OPEN_BROWSER
             listOf("ดูแลรถ", "เช็คระยะ", "สลับยาง", "กรองแอร์", "maintenance").any { t.contains(it) } -> VoiceAction.OPEN_MAINTENANCE
             listOf("ตู้ชาร์จ", "สถานีชาร์จ", "หาตู้", "จุดชาร์จ", "pugev", "plugshare", "charger").any { t.contains(it) } -> VoiceAction.OPEN_CHARGER
+            listOf("มีไลน์", "ไลน์เข้า", "เขาไลน์ว่าอะไร", "ข้อความไลน์", "อ่านไลน์").any { t.contains(it) } -> VoiceAction.READ_LINE_MESSAGES
+            listOf("ส่งพิกัด", "ส่งตำแหน่ง", "แชร์ตำแหน่ง", "แชร์พิกัด", "บอกตำแหน่ง").any { t.contains(it) } -> VoiceAction.SHARE_LOCATION_LINE
             listOf("เปิดไลน์", "ไลน์", "line").any { t.contains(it) } -> VoiceAction.OPEN_LINE
             listOf("แบต", "เซลล์", "bcu", "soh", "battery").any { t.contains(it) } -> VoiceAction.OPEN_BATTERY
             listOf("ค่าไฟ", "สิ้นเปลือง", "กิโลวัตต์", "kwh", "efficiency").any { t.contains(it) } -> VoiceAction.OPEN_EFFICIENCY
