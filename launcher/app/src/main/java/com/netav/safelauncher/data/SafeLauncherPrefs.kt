@@ -294,6 +294,15 @@ class SafeLauncherPrefs(context: Context) {
         get() = prefs.getBoolean(KEY_RANGE_CHARGER_ENABLED, true)
         set(value) = prefs.edit().putBoolean(KEY_RANGE_CHARGER_ENABLED, value).apply()
 
+    /** Read-only rain -> headlight reminder (Default: ON, zero CAN/BCM writes). */
+    var rainHeadlightAlertEnabled: Boolean
+        get() = prefs.getBoolean(KEY_RAIN_HEADLIGHT_ALERT_ENABLED, true)
+        set(value) = prefs.edit().putBoolean(KEY_RAIN_HEADLIGHT_ALERT_ENABLED, value).apply()
+
+    var lastRainAlertMs: Long
+        get() = prefs.getLong(KEY_LAST_RAIN_ALERT_MS, 0L)
+        set(value) = prefs.edit().putLong(KEY_LAST_RAIN_ALERT_MS, value).apply()
+
     fun getMaintenanceLastDone(itemId: String): Long =
         prefs.getLong("maint_done_$itemId", 0L)
 
@@ -403,6 +412,8 @@ class SafeLauncherPrefs(context: Context) {
         private const val KEY_BATTERY_ALERT_ENABLED = "battery_alert_enabled"
         private const val KEY_CHARGE_DIM_ENABLED = "charge_dim_enabled"
         private const val KEY_RANGE_CHARGER_ENABLED = "range_charger_enabled"
+        private const val KEY_RAIN_HEADLIGHT_ALERT_ENABLED = "rain_headlight_alert_enabled"
+        private const val KEY_LAST_RAIN_ALERT_MS = "last_rain_alert_ms"
         private const val KEY_MAINT_LOGS = "maint_expense_logs_json"
 
         fun clampDimPercent(percent: Int): Int = percent.coerceIn(0, MAX_EXTRA_DIM_PERCENT)

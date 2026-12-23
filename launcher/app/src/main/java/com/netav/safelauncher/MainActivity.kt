@@ -141,10 +141,15 @@ class MainActivity : AppCompatActivity() {
                     lastPlaceText = place
                     runOnUiThread { renderLiveLocationLine() }
                 }
-                if (prefs.weatherBadgeEnabled) {
-                    com.netav.safelauncher.util.WeatherHelper.fetchWeatherBadge(loc.latitude, loc.longitude) { badge ->
-                        lastWeatherBadge = badge
-                        runOnUiThread { renderLiveLocationLine() }
+                if (prefs.weatherBadgeEnabled || prefs.rainHeadlightAlertEnabled) {
+                    com.netav.safelauncher.util.WeatherHelper.fetchWeatherStatus(loc.latitude, loc.longitude) { status ->
+                        lastWeatherBadge = if (prefs.weatherBadgeEnabled) status.badge else ""
+                        runOnUiThread {
+                            renderLiveLocationLine()
+                            if (status.isRaining && prefs.rainHeadlightAlertEnabled) {
+                                maybeNotifyRainHeadlight()
+                            }
+                        }
                     }
                 } else {
                     lastWeatherBadge = ""
@@ -955,6 +960,12 @@ class MainActivity : AppCompatActivity() {
             }
         }
         bindToggle(
+            R.id.optSettingsRainAlert,
+            R.id.txtRainAlertState,
+            { prefs.rainHeadlightAlertEnabled },
+            { prefs.rainHeadlightAlertEnabled = it }
+        )
+        bindToggle(
             R.id.optSettingsMonthlyCost,
             R.id.txtMonthlyCostState,
             { prefs.monthlyCostEnabled },
@@ -1108,6 +1119,28 @@ class MainActivity : AppCompatActivity() {
         if (lastPlaceText.isBlank()) return
         val wx = if (prefs.weatherBadgeEnabled && lastWeatherBadge.isNotBlank()) " · $lastWeatherBadge" else ""
         txtLiveLocation.text = "⌖ $lastPlaceText$wx"
+    }
+
+    private fun maybeNotifyRainHeadlight() {
+        val now = System.currentTimeMillis()
+        if (now - prefs.lastRainAlertMs < RAIN_ALERT_COOLDOWN_MS) return
+        prefs.lastRainAlertMs = now
+        val msg = "ข้างนอกมีฝนตก แนะนำเปิดไฟหน้ารถเพื่อความปลอดภัยครับ"
+        CrashLogger.info(this, "Rain headlight reminder triggered (read-only)")
+        Toast.makeText(this, "🌧️ $msg", Toast.LENGTH_LONG).show()
+        if (prefs.ttsReplyEnabled && prefs.apiBaseUrl.isNotBlank()) {
+            McpHubClient.requestTts(
+                baseUrl = prefs.apiBaseUrl,
+                apiKey = prefs.apiKey,
+                text = msg
+            ) { b64 ->
+                if (!b64.isNullOrBlank()) {
+                    runOnUiThread {
+                        com.netav.safelauncher.util.TtsPlayerHelper.playBase64Mp3(this, b64)
+                    }
+                }
+            }
+        }
     }
 
     private fun refreshMediaTitle() {
@@ -1421,6 +1454,7 @@ class MainActivity : AppCompatActivity() {
         private const val REQ_LOCATION = 1001
         private const val REQ_AUDIO = 1003
         private const val DRIVE_MODE_COOLDOWN_MS = 3000L
+        private const val RAIN_ALERT_COOLDOWN_MS = 40L * 60L * 1000L
         private const val REQ_VOICE = 1002
     }
 }

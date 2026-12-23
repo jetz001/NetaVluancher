@@ -169,4 +169,55 @@ object McpHubClient {
             onResult(false, "ส่งเสียงเข้า API/MCP Hub ไม่ได้:\n${errors.joinToString("\n").take(300)}", null)
         }
     }
+
+    fun requestTts(
+        baseUrl: String,
+        apiKey: String,
+        text: String,
+        language: String = "th",
+        onResult: (ttsBase64: String?) -> Unit
+    ) {
+        val base = baseUrl.split(",", ";", "\n")
+            .map { it.trim().trimEnd('/') }
+            .firstOrNull { it.startsWith("http") }
+            ?: run {
+                onResult(null)
+                return
+            }
+        executor.execute {
+            val targetUrl = if (base.endsWith("/tts")) base else "$base/tts"
+            var conn: HttpURLConnection? = null
+            try {
+                conn = (URL(targetUrl).openConnection() as HttpURLConnection).apply {
+                    requestMethod = "POST"
+                    connectTimeout = 5000
+                    readTimeout = 10000
+                    doOutput = true
+                    setRequestProperty("Content-Type", "application/json; charset=UTF-8")
+                    if (apiKey.isNotBlank()) {
+                        setRequestProperty("Authorization", "Bearer $apiKey")
+                    }
+                }
+                val body = JSONObject().apply {
+                    put("text", text)
+                    put("language", language)
+                }
+                OutputStreamWriter(conn.outputStream, Charsets.UTF_8).use {
+                    it.write(body.toString())
+                    it.flush()
+                }
+                if (conn.responseCode in 200..299) {
+                    val raw = BufferedReader(InputStreamReader(conn.inputStream, Charsets.UTF_8)).readText()
+                    val b64 = JSONObject(raw).optString("audio_base64", "").ifBlank { null }
+                    onResult(b64)
+                } else {
+                    onResult(null)
+                }
+            } catch (_: Exception) {
+                onResult(null)
+            } finally {
+                conn?.disconnect()
+            }
+        }
+    }
 }

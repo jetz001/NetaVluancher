@@ -28,15 +28,39 @@ object WeatherHelper {
     @Volatile
     private var lastLon: Double? = null
 
+    data class WeatherStatus(
+        val badge: String,
+        val isRaining: Boolean,
+        val weatherCode: Int
+    )
+
     @Volatile
     var lastBadge: String = ""
         private set
+
+    @Volatile
+    var lastIsRaining: Boolean = false
+        private set
+
+    fun isRainWeatherCode(code: Int): Boolean =
+        code in setOf(51, 53, 55, 56, 57, 61, 63, 65, 66, 67, 80, 81, 82, 95, 96, 99)
 
     fun fetchWeatherBadge(
         lat: Double,
         lon: Double,
         nowMs: Long = System.currentTimeMillis(),
         onResult: (badge: String) -> Unit
+    ) {
+        fetchWeatherStatus(lat, lon, nowMs) { status ->
+            onResult(status.badge)
+        }
+    }
+
+    fun fetchWeatherStatus(
+        lat: Double,
+        lon: Double,
+        nowMs: Long = System.currentTimeMillis(),
+        onResult: (status: WeatherStatus) -> Unit
     ) {
         val prevLat = lastLat
         val prevLon = lastLon
@@ -48,7 +72,7 @@ object WeatherHelper {
         val elapsed = (nowMs - lastFetchMs) >= MIN_INTERVAL_MS
 
         if (lastBadge.isNotEmpty() && !(moved || elapsed)) {
-            onResult(lastBadge)
+            onResult(WeatherStatus(lastBadge, lastIsRaining, 0))
             return
         }
 
@@ -72,37 +96,42 @@ object WeatherHelper {
                 }
                 if (conn.responseCode in 200..299) {
                     val raw = BufferedReader(InputStreamReader(conn.inputStream, Charsets.UTF_8)).readText()
-                    val badge = formatBadgeFromJson(raw)
-                    if (badge.isNotEmpty()) {
-                        lastBadge = badge
-                        onResult(badge)
+                    val status = parseStatusFromJson(raw)
+                    if (status != null) {
+                        lastBadge = status.badge
+                        lastIsRaining = status.isRaining
+                        onResult(status)
                     }
                 }
             } catch (_: Exception) {
-                if (lastBadge.isNotEmpty()) onResult(lastBadge)
+                if (lastBadge.isNotEmpty()) onResult(WeatherStatus(lastBadge, lastIsRaining, 0))
             } finally {
                 conn?.disconnect()
             }
         }
     }
 
-    fun formatBadgeFromJson(rawJson: String): String {
+    fun parseStatusFromJson(rawJson: String): WeatherStatus? {
         return try {
             val root = JSONObject(rawJson)
-            val cur = root.optJSONObject("current") ?: return ""
+            val cur = root.optJSONObject("current") ?: return null
             val temp = cur.optDouble("temperature_2m", Double.NaN)
             val code = cur.optInt("weather_code", 0)
             val icon = when (code) {
                 0 -> "☀️"
                 1, 2, 3 -> "⛅"
                 45, 48 -> "🌫️"
-                51, 53, 55, 61, 63, 65, 80, 81, 82 -> "🌧️"
+                51, 53, 55, 56, 57, 61, 63, 65, 66, 67, 80, 81, 82 -> "🌧️"
                 95, 96, 99 -> "⛈️"
                 else -> "🌤️"
             }
-            if (temp.isFinite()) "${temp.roundToInt()}°C $icon" else icon
+            val badge = if (temp.isFinite()) "${temp.roundToInt()}°C $icon" else icon
+            WeatherStatus(badge = badge, isRaining = isRainWeatherCode(code), weatherCode = code)
         } catch (_: Exception) {
-            ""
+            null
         }
     }
+
+    fun formatBadgeFromJson(rawJson: String): String =
+        parseStatusFromJson(rawJson)?.badge.orEmpty()
 }
