@@ -19,6 +19,8 @@ enum class VoiceAction {
     MEDIA_PLAY_PAUSE,
     MEDIA_NEXT,
     MEDIA_PREV,
+    MUTE_AI_TTS,
+    UNMUTE_AI_TTS,
     UNKNOWN
 }
 
@@ -44,6 +46,8 @@ object VoiceCommandRouter {
             listOf("หน้าเดิม", "home", "โฮม").any { t.contains(it) } -> VoiceAction.OPEN_STOCK_HOME
             listOf("ถัดไป", "ข้ามเพลง", "next").any { t.contains(it) } -> VoiceAction.MEDIA_NEXT
             listOf("ก่อนหน้า", "ย้อนเพลง", "prev", "previous").any { t.contains(it) } -> VoiceAction.MEDIA_PREV
+            listOf("ปิดเสียง ai", "ปิดเสียงเอไอ", "ไม่ต้องพูด", "เงียบ", "mute ai").any { t.contains(it) } -> VoiceAction.MUTE_AI_TTS
+            listOf("เปิดเสียง ai", "เปิดเสียงเอไอ", "อ่านให้ฟัง", "พูดได้", "unmute ai").any { t.contains(it) } -> VoiceAction.UNMUTE_AI_TTS
             listOf("เล่น", "หยุด", "เพลง", "play", "pause").any { t.contains(it) } -> VoiceAction.MEDIA_PLAY_PAUSE
             else -> VoiceAction.UNKNOWN
         }

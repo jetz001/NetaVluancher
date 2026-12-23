@@ -1295,6 +1295,16 @@ class MainActivity : AppCompatActivity() {
                     android.app.AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
                         .setTitle(if (ok) "คำตอบจาก AI / MCP" else "Voice API")
                         .setMessage(reply)
+                        .setNeutralButton(if (prefs.ttsReplyEnabled) "🔇 ปิดเสียง AI" else "🔊 เปิดเสียง AI") { _, _ ->
+                            val next = !prefs.ttsReplyEnabled
+                            prefs.ttsReplyEnabled = next
+                            if (!next) com.netav.safelauncher.util.TtsPlayerHelper.stop()
+                            Toast.makeText(
+                                this,
+                                if (next) "เปิดอ่านคำตอบ AI ออกลำโพงแล้ว" else "ปิดเสียงอ่านคำตอบ AI แล้ว (โหมดเงียบ)",
+                                Toast.LENGTH_SHORT
+                            ).show()
+                        }
                         .setPositiveButton("ปิด", null)
                         .setOnDismissListener { com.netav.safelauncher.util.TtsPlayerHelper.stop() }
                         .show()
@@ -1386,6 +1396,16 @@ class MainActivity : AppCompatActivity() {
                 android.app.AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
                     .setTitle(if (ok) "คำตอบจาก MCP Hub" else "MCP Hub")
                     .setMessage(reply)
+                    .setNeutralButton(if (prefs.ttsReplyEnabled) "🔇 ปิดเสียง AI" else "🔊 เปิดเสียง AI") { _, _ ->
+                        val next = !prefs.ttsReplyEnabled
+                        prefs.ttsReplyEnabled = next
+                        if (!next) com.netav.safelauncher.util.TtsPlayerHelper.stop()
+                        Toast.makeText(
+                            this,
+                            if (next) "เปิดอ่านคำตอบ AI ออกลำโพงแล้ว" else "ปิดเสียงอ่านคำตอบ AI แล้ว (โหมดเงียบ)",
+                            Toast.LENGTH_SHORT
+                        ).show()
+                    }
                     .setPositiveButton("ปิด", null)
                     .setOnDismissListener { com.netav.safelauncher.util.TtsPlayerHelper.stop() }
                     .show()
@@ -1435,6 +1455,15 @@ class MainActivity : AppCompatActivity() {
             VoiceAction.MEDIA_PLAY_PAUSE -> MediaControlHelper.sendPlayPause(this)
             VoiceAction.MEDIA_NEXT -> MediaControlHelper.sendNext(this)
             VoiceAction.MEDIA_PREV -> MediaControlHelper.sendPrevious(this)
+            VoiceAction.MUTE_AI_TTS -> {
+                prefs.ttsReplyEnabled = false
+                com.netav.safelauncher.util.TtsPlayerHelper.stop()
+                Toast.makeText(this, "🔇 ปิดเสียงอ่านคำตอบ AI แล้ว (โหมดเงียบ)", Toast.LENGTH_SHORT).show()
+            }
+            VoiceAction.UNMUTE_AI_TTS -> {
+                prefs.ttsReplyEnabled = true
+                Toast.makeText(this, "🔊 เปิดเสียงอ่านคำตอบ AI ออกลำโพงแล้ว", Toast.LENGTH_SHORT).show()
+            }
             VoiceAction.UNKNOWN -> {
                 if (prefs.apiBaseUrl.isNotBlank()) {
                     sendToMcpHub(spoken)
