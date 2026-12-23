@@ -1154,6 +1154,39 @@ class MainActivity : AppCompatActivity() {
             false
         }
 
+        // Read-only OBD2 / ELM327 Bluetooth & latest battery record check
+        try {
+            val paired = com.netav.safelauncher.obd.Elm327BluetoothClient(this).listPairedDevices()
+            val obdMatches = paired.filter { d ->
+                val name = d.name.orEmpty().uppercase(Locale.US)
+                listOf("OBD", "ELM", "VGATE", "VLINK", "KONNWEI", "CAR").any { name.contains(it) }
+            }
+            lines.add(
+                when {
+                    obdMatches.isNotEmpty() -> "✅ OBD2 BT: GOOD (${obdMatches.joinToString { it.name ?: "?" }})"
+                    paired.isNotEmpty() -> "⚠️ OBD2 BT: จับคู่ BT ${paired.size} ตัว (ไม่พบชื่อ ELM/OBD)"
+                    else -> "⚠️ OBD2 BT: ยังไม่พบอุปกรณ์จับคู่ / BT ปิด"
+                }
+            )
+        } catch (e: Exception) {
+            lines.add("⚠️ OBD2 BT: ตรวจไม่ได้ (${e.javaClass.simpleName})")
+        }
+
+        val latestBat = prefs.getBatteryHealthRecords().firstOrNull()
+        if (latestBat != null) {
+            val parts = mutableListOf<String>()
+            val low12v = latestBat.aux12vVoltage != null && !latestBat.isReadyOrCharging && latestBat.aux12vVoltage < 12.0
+            latestBat.aux12vVoltage?.let { parts.add(String.format(Locale.US, "12V=%.2fV", it)) }
+            latestBat.hvSohPercent?.let { parts.add(String.format(Locale.US, "SOH=%.1f%%", it)) }
+            latestBat.hvDeltaMv?.let { parts.add("Δ${it}mV") }
+            latestBat.hvTempC?.let { parts.add(String.format(Locale.US, "HV=%.1f°C", it)) }
+            latestBat.bcuLatencyMs?.let { parts.add("BCU=${it}ms") }
+            val tag = if (parts.isNotEmpty()) parts.joinToString(" · ") else "ยังไม่มีค่า"
+            lines.add(if (low12v) "⚠️ OBD2 Data: LOW 12V ($tag)" else "✅ OBD2 Data: $tag")
+        } else {
+            lines.add("⏸️ OBD2 Data: ยังไม่มีบันทึก (รอเสียบ ELM327)")
+        }
+
         if (prefs.apiBaseUrl.isBlank()) {
             lines.add("⚠️ MCP Hub: ยังไม่ตั้งค่า URL")
             val summary = lines.joinToString("\n")
