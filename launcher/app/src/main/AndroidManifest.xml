@@ -58,6 +58,16 @@
             android:name=".service.FloatingMicService"
             android:exported="false" />
 
+        <service
+            android:name=".service.MediaSessionListenerService"
+            android:exported="false"
+            android:label="NetaV Media Title Reader"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
+        </service>
+
     </application>
 
 </manifest>

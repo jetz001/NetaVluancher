@@ -624,14 +624,20 @@
             android:paddingEnd="6dp">
 
             <TextView
+                android:id="@+id/txtMediaTitle"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
+                android:layout_marginEnd="8dp"
+                android:clickable="true"
+                android:focusable="true"
+                android:ellipsize="end"
+                android:maxLines="1"
                 android:fontFamily="monospace"
                 android:text="MEDIA"
                 android:textColor="@color/ev_text_muted"
                 android:textSize="11sp"
-                android:letterSpacing="0.16" />
+                android:letterSpacing="0.06" />
 
             <FrameLayout
                 android:id="@+id/btnMediaPrev"

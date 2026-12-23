@@ -57,6 +57,8 @@ class MainActivity : AppCompatActivity() {
     private lateinit var txtCarPlaySub: TextView
     private lateinit var txtDimLabel: TextView
     private lateinit var txtBatterySummary: TextView
+    private lateinit var txtMediaTitle: TextView
+    private var activeMediaPackage: String? = null
     private lateinit var txtHeroEffValue: TextView
     private lateinit var txtHeroEffUnit: TextView
     private lateinit var txtHeroTariff: TextView
@@ -170,6 +172,7 @@ class MainActivity : AppCompatActivity() {
         refreshBatterySummary()
         refreshHeroEfficiency()
         syncVolumeSlider()
+        refreshMediaTitle()
     }
 
     override fun onStop() {
@@ -189,6 +192,7 @@ class MainActivity : AppCompatActivity() {
         txtCarPlaySub = findViewById(R.id.txtCarPlaySub)
         txtDimLabel = findViewById(R.id.txtDimLabel)
         txtBatterySummary = findViewById(R.id.txtBatterySummary)
+        txtMediaTitle = findViewById(R.id.txtMediaTitle)
         txtHeroEffValue = findViewById(R.id.txtHeroEffValue)
         txtHeroEffUnit = findViewById(R.id.txtHeroEffUnit)
         txtHeroTariff = findViewById(R.id.txtHeroTariff)
@@ -360,13 +364,25 @@ class MainActivity : AppCompatActivity() {
             showAnalysisDialog()
         }
         findViewById<View>(R.id.btnMediaPrev).setOnClickListener {
-            MediaControlHelper.sendPrevious(this)
+            com.netav.safelauncher.service.MediaSessionListenerService.previous(this)
+            uiHandler.postDelayed({ refreshMediaTitle() }, 350L)
         }
         findViewById<View>(R.id.btnMediaPlayPause).setOnClickListener {
-            MediaControlHelper.sendPlayPause(this)
+            com.netav.safelauncher.service.MediaSessionListenerService.playPause(this)
+            uiHandler.postDelayed({ refreshMediaTitle() }, 350L)
         }
         findViewById<View>(R.id.btnMediaNext).setOnClickListener {
-            MediaControlHelper.sendNext(this)
+            com.netav.safelauncher.service.MediaSessionListenerService.next(this)
+            uiHandler.postDelayed({ refreshMediaTitle() }, 350L)
+        }
+        txtMediaTitle.setOnClickListener {
+            val playingPkg = activeMediaPackage
+            if (!com.netav.safelauncher.service.MediaSessionListenerService.isNotificationAccessEnabled(this)) {
+                Toast.makeText(this, "เปิดสิทธิ์ Notification Access เพื่อแสดงชื่อเพลง/คลิปจาก Brave/YouTube", Toast.LENGTH_LONG).show()
+                repo.safeOpenSettings(this, Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)
+            } else if (!playingPkg.isNullOrBlank()) {
+                repo.safeLaunchPackage(this, playingPkg, "เปิดแอปสื่อไม่ได้")
+            }
         }
         findViewById<View>(R.id.tripSummaryStrip).setOnClickListener {
             showTripDashboardDialog()
@@ -1012,6 +1028,25 @@ class MainActivity : AppCompatActivity() {
             txtHeroEffUnit.text = unit.unitSuffix
         }
         refreshTripUi()
+    }
+
+    private fun refreshMediaTitle() {
+        val info = com.netav.safelauncher.service.MediaSessionListenerService.queryCurrentMedia(this)
+        if (info == null) {
+            activeMediaPackage = null
+            txtMediaTitle.text = if (com.netav.safelauncher.service.MediaSessionListenerService.isNotificationAccessEnabled(this)) {
+                "MEDIA"
+            } else {
+                "MEDIA (แตะเปิดชื่อเพลง)"
+            }
+            txtMediaTitle.setTextColor(getColor(R.color.ev_text_muted))
+            return
+        }
+        activeMediaPackage = info.sourcePackage
+        val icon = if (info.isPlaying) "▶ " else "⏸ "
+        val label = if (info.artist.isNotBlank()) "${info.title} · ${info.artist}" else info.title
+        txtMediaTitle.text = "$icon$label"
+        txtMediaTitle.setTextColor(getColor(if (info.isPlaying) R.color.ev_text_primary else R.color.ev_text_secondary))
     }
 
     private fun refreshBatterySummary() {
