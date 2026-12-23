@@ -141,8 +141,13 @@ class MainActivity : AppCompatActivity() {
                     lastPlaceText = place
                     runOnUiThread { renderLiveLocationLine() }
                 }
-                com.netav.safelauncher.util.WeatherHelper.fetchWeatherBadge(loc.latitude, loc.longitude) { badge ->
-                    lastWeatherBadge = badge
+                if (prefs.weatherBadgeEnabled) {
+                    com.netav.safelauncher.util.WeatherHelper.fetchWeatherBadge(loc.latitude, loc.longitude) { badge ->
+                        lastWeatherBadge = badge
+                        runOnUiThread { renderLiveLocationLine() }
+                    }
+                } else {
+                    lastWeatherBadge = ""
                     runOnUiThread { renderLiveLocationLine() }
                 }
             }
@@ -910,6 +915,70 @@ class MainActivity : AppCompatActivity() {
             refreshMicState()
         }
 
+        fun bindToggle(rowId: Int, labelId: Int, getVal: () -> Boolean, setVal: (Boolean) -> Unit, onChanged: ((Boolean) -> Unit)? = null) {
+            val tv = view.findViewById<TextView>(labelId)
+            fun refresh() {
+                val on = getVal()
+                tv.text = if (on) "ON" else "OFF"
+                tv.setTextColor(getColor(if (on) R.color.ev_emerald else R.color.ev_text_muted))
+            }
+            refresh()
+            view.findViewById<View>(rowId).setOnClickListener {
+                val next = !getVal()
+                setVal(next)
+                refresh()
+                onChanged?.invoke(next)
+            }
+        }
+
+        bindToggle(
+            R.id.optSettingsTtsReply,
+            R.id.txtTtsReplyState,
+            { prefs.ttsReplyEnabled },
+            { prefs.ttsReplyEnabled = it }
+        ) { on ->
+            if (!on) com.netav.safelauncher.util.TtsPlayerHelper.stop()
+        }
+        bindToggle(
+            R.id.optSettingsWeather,
+            R.id.txtWeatherState,
+            { prefs.weatherBadgeEnabled },
+            { prefs.weatherBadgeEnabled = it }
+        ) { on ->
+            if (!on) {
+                lastWeatherBadge = ""
+                renderLiveLocationLine()
+            } else {
+                lastGpsSnapshot.let {
+                    renderLiveLocationLine()
+                }
+            }
+        }
+        bindToggle(
+            R.id.optSettingsMonthlyCost,
+            R.id.txtMonthlyCostState,
+            { prefs.monthlyCostEnabled },
+            { prefs.monthlyCostEnabled = it }
+        )
+        bindToggle(
+            R.id.optSettingsBatteryAlert,
+            R.id.txtBatteryAlertState,
+            { prefs.batteryAlertEnabled },
+            { prefs.batteryAlertEnabled = it }
+        )
+        bindToggle(
+            R.id.optSettingsChargeDim,
+            R.id.txtChargeDimState,
+            { prefs.chargeDimEnabled },
+            { prefs.chargeDimEnabled = it }
+        )
+        bindToggle(
+            R.id.optSettingsRangeCharger,
+            R.id.txtRangeChargerState,
+            { prefs.rangeChargerEnabled },
+            { prefs.rangeChargerEnabled = it }
+        )
+
         view.findViewById<View>(R.id.optSettingsLogs).setOnClickListener {
             dialog.dismiss()
             SafeDialogs.showLogsDialog(this, prefs)
@@ -1037,7 +1106,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun renderLiveLocationLine() {
         if (lastPlaceText.isBlank()) return
-        val wx = if (lastWeatherBadge.isNotBlank()) " · $lastWeatherBadge" else ""
+        val wx = if (prefs.weatherBadgeEnabled && lastWeatherBadge.isNotBlank()) " · $lastWeatherBadge" else ""
         txtLiveLocation.text = "⌖ $lastPlaceText$wx"
     }
 
@@ -1182,12 +1251,12 @@ class MainActivity : AppCompatActivity() {
                 apiKey = prefs.apiKey,
                 model = prefs.apiModel,
                 audioFile = file,
-                wantTts = true
+                wantTts = prefs.ttsReplyEnabled
             ) { ok, reply, ttsB64 ->
                 runOnUiThread {
                     dialog.dismiss()
                     CrashLogger.info(this, "Voice API ok=$ok tts=${!ttsB64.isNullOrBlank()}")
-                    if (ok && !ttsB64.isNullOrBlank()) {
+                    if (ok && prefs.ttsReplyEnabled && !ttsB64.isNullOrBlank()) {
                         com.netav.safelauncher.util.TtsPlayerHelper.playBase64Mp3(this, ttsB64)
                     }
                     android.app.AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
@@ -1274,11 +1343,11 @@ class MainActivity : AppCompatActivity() {
             apiKey = prefs.apiKey,
             model = prefs.apiModel,
             prompt = prompt,
-            wantTts = true
+            wantTts = prefs.ttsReplyEnabled
         ) { ok, reply, ttsB64 ->
             runOnUiThread {
                 CrashLogger.info(this, "MCP Hub ok=$ok tts=${!ttsB64.isNullOrBlank()}")
-                if (ok && !ttsB64.isNullOrBlank()) {
+                if (ok && prefs.ttsReplyEnabled && !ttsB64.isNullOrBlank()) {
                     com.netav.safelauncher.util.TtsPlayerHelper.playBase64Mp3(this, ttsB64)
                 }
                 android.app.AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)

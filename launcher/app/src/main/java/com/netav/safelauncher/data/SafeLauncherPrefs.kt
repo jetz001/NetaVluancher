@@ -269,6 +269,31 @@ class SafeLauncherPrefs(context: Context) {
         get() = prefs.getInt(KEY_FLOATING_MIC_Y, 420).coerceAtLeast(0)
         set(value) = prefs.edit().putInt(KEY_FLOATING_MIC_Y, value.coerceAtLeast(0)).apply()
 
+    /** Feature ON/OFF toggles exposed in App Settings. */
+    var ttsReplyEnabled: Boolean
+        get() = prefs.getBoolean(KEY_TTS_REPLY_ENABLED, true)
+        set(value) = prefs.edit().putBoolean(KEY_TTS_REPLY_ENABLED, value).apply()
+
+    var weatherBadgeEnabled: Boolean
+        get() = prefs.getBoolean(KEY_WEATHER_BADGE_ENABLED, true)
+        set(value) = prefs.edit().putBoolean(KEY_WEATHER_BADGE_ENABLED, value).apply()
+
+    var monthlyCostEnabled: Boolean
+        get() = prefs.getBoolean(KEY_MONTHLY_COST_ENABLED, true)
+        set(value) = prefs.edit().putBoolean(KEY_MONTHLY_COST_ENABLED, value).apply()
+
+    var batteryAlertEnabled: Boolean
+        get() = prefs.getBoolean(KEY_BATTERY_ALERT_ENABLED, true)
+        set(value) = prefs.edit().putBoolean(KEY_BATTERY_ALERT_ENABLED, value).apply()
+
+    var chargeDimEnabled: Boolean
+        get() = prefs.getBoolean(KEY_CHARGE_DIM_ENABLED, false)
+        set(value) = prefs.edit().putBoolean(KEY_CHARGE_DIM_ENABLED, value).apply()
+
+    var rangeChargerEnabled: Boolean
+        get() = prefs.getBoolean(KEY_RANGE_CHARGER_ENABLED, true)
+        set(value) = prefs.edit().putBoolean(KEY_RANGE_CHARGER_ENABLED, value).apply()
+
     fun getMaintenanceLastDone(itemId: String): Long =
         prefs.getLong("maint_done_$itemId", 0L)
 
@@ -372,6 +397,12 @@ class SafeLauncherPrefs(context: Context) {
         private const val KEY_FLOATING_MIC_ENABLED = "floating_mic_enabled"
         private const val KEY_FLOATING_MIC_X = "floating_mic_x"
         private const val KEY_FLOATING_MIC_Y = "floating_mic_y"
+        private const val KEY_TTS_REPLY_ENABLED = "tts_reply_enabled"
+        private const val KEY_WEATHER_BADGE_ENABLED = "weather_badge_enabled"
+        private const val KEY_MONTHLY_COST_ENABLED = "monthly_cost_enabled"
+        private const val KEY_BATTERY_ALERT_ENABLED = "battery_alert_enabled"
+        private const val KEY_CHARGE_DIM_ENABLED = "charge_dim_enabled"
+        private const val KEY_RANGE_CHARGER_ENABLED = "range_charger_enabled"
         private const val KEY_MAINT_LOGS = "maint_expense_logs_json"
 
         fun clampDimPercent(percent: Int): Int = percent.coerceIn(0, MAX_EXTRA_DIM_PERCENT)
