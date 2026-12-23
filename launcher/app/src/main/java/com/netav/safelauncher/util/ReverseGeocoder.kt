@@ -98,24 +98,54 @@ object ReverseGeocoder {
                     .ifBlank { addr.optString("shop") }
                     .ifBlank { addr.optString("road") }
                     .ifBlank { addr.optString("neighbourhood") }
-                val subDistrict = addr.optString("suburb")
-                    .ifBlank { addr.optString("quarter") }
-                    .ifBlank { addr.optString("village") }
-                    .ifBlank { addr.optString("town") }
-                val district = addr.optString("city_district")
-                    .ifBlank { addr.optString("county") }
-                    .ifBlank { addr.optString("municipality") }
-                val province = addr.optString("state")
-                    .ifBlank { addr.optString("province") }
-                    .ifBlank { addr.optString("city") }
+                val subDistrict = abbreviateThaiAdmin(
+                    addr.optString("suburb")
+                        .ifBlank { addr.optString("quarter") }
+                        .ifBlank { addr.optString("village") }
+                        .ifBlank { addr.optString("town") },
+                    "ต."
+                )
+                val district = abbreviateThaiAdmin(
+                    addr.optString("city_district")
+                        .ifBlank { addr.optString("county") }
+                        .ifBlank { addr.optString("municipality") },
+                    "อ."
+                )
+                val province = abbreviateThaiAdmin(
+                    addr.optString("state")
+                        .ifBlank { addr.optString("province") }
+                        .ifBlank { addr.optString("city") },
+                    "จ."
+                )
                 val parts = listOf(place, subDistrict, district, province)
                     .filter { it.isNotBlank() }
                     .distinct()
-                if (parts.isNotEmpty()) return parts.joinToString(" · ")
+                if (parts.isNotEmpty()) return parts.joinToString(" ")
             }
-            root.optString("display_name").split(',').take(4).joinToString(" · ").trim()
+            abbreviateDisplayName(root.optString("display_name"))
         } catch (_: Exception) {
             ""
         }
+    }
+
+    fun abbreviateThaiAdmin(raw: String, fallbackPrefix: String = ""): String {
+        val t = raw.trim()
+        if (t.isEmpty()) return ""
+        return when {
+            t.startsWith("ตำบล") -> "ต." + t.removePrefix("ตำบล").trim()
+            t.startsWith("อำเภอ") -> "อ." + t.removePrefix("อำเภอ").trim()
+            t.startsWith("จังหวัด") -> "จ." + t.removePrefix("จังหวัด").trim()
+            t.startsWith("กรุงเทพมหานคร") -> "กทม."
+            t.startsWith("ต.") || t.startsWith("อ.") || t.startsWith("จ.") || t.startsWith("แขวง") || t.startsWith("เขต") -> t
+            fallbackPrefix.isNotEmpty() -> "$fallbackPrefix$t"
+            else -> t
+        }
+    }
+
+    private fun abbreviateDisplayName(displayName: String): String {
+        return displayName.split(',')
+            .take(4)
+            .joinToString(" ") { abbreviateThaiAdmin(it) }
+            .trim()
     }
 }
