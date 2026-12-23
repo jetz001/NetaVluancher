@@ -12,6 +12,9 @@ MCP server แบบ **Pure Python stdlib** (ไม่ต้อง `pip install`
 | `check_launcher_health` | ตรวจ crash buffer และ `safe_launcher_logs.txt` |
 | `evaluate_battery_health` | ประเมินแบตลูกเล็ก **12V**, **HV SOH %**, **Delta mV**, **BCU latency (ms)** และแพ็ก **112 เซลล์ LFP** (เขียว/เหลือง/แดง) |
 | `calculate_ev_efficiency` | คำนวณ `kWh/km`, `km/kWh`, `kWh/100km`, `Wh/km`, `บาท/กม.` |
+| `media_control` | ส่งปุ่มสื่อมาตรฐาน (`play_pause`, `next`, `previous`, `vol_up`, `vol_down`, `mute`) ผ่าน ADB |
+| `open_car_app` | เปิดแอปใน allowlist (`radio`, `music`, `youtube`, `hur`, `android_auto`, `settings`) |
+| `reverse_geocode_location` | แปลงพิกัด `lat/lon` จาก **VK-162 / GPS** เป็นชื่อสถานที่ภาษาไทย (**`ต./อ./จ.`** / **`กทม.`**) ผ่าน OpenStreetMap Nominatim ฟรี (ไม่ต้องมี API Key) |
 | `run_full_vehicle_check` | รันการตรวจสอบฝั่ง ADB ทั้งหมดพร้อมกันในคำสั่งเดียว |
 
 ## ตัวอย่างการเชื่อมต่อใน MCP Config

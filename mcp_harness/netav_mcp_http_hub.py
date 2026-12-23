@@ -72,6 +72,16 @@ def route_prompt(prompt: str, device: str | None = None) -> tuple[str, str, dict
     text = (prompt or "").strip().lower()
     target = device or DEFAULT_DEVICE
 
+    if any(k in text for k in ("อยู่ที่ไหน", "ที่อยู่", "ตำแหน่ง", "สถานที่", "where am i", "address")):
+        gps = srv.check_gps_status(target)
+        coords = gps.get("last_gps_lat_lon")
+        if coords and len(coords) == 2:
+            geo = srv.reverse_geocode_location(coords[0], coords[1])
+            if geo.get("status") == "ok" and geo.get("place_text"):
+                return ("reverse_geocode_location", f"ตำแหน่งปัจจุบัน: {geo['place_text']}", {"gps": gps, "geo": geo})
+            return ("check_gps_status", f"พิกัดปัจจุบัน: {coords[0]:.5f}, {coords[1]:.5f}", gps)
+        return ("check_gps_status", "ไม่สามารถใช้งาน GPS", gps)
+
     if any(k in text for k in ("gps", "จีพีเอส", "พิกัด", "ดาวเทียม", "location")):
         data = srv.check_gps_status(target)
         return ("check_gps_status", _summarize_gps(data), data)
