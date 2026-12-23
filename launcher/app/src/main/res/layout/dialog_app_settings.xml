@@ -233,6 +233,61 @@
             android:textSize="20sp" />
     </LinearLayout>
 
+    <!-- Row: Floating Mic Toggle (Opt-in, Default: OFF) -->
+    <LinearLayout
+        android:id="@+id/optSettingsFloatingMic"
+        android:layout_width="match_parent"
+        android:layout_height="60dp"
+        android:layout_marginBottom="8dp"
+        android:background="@drawable/bg_tile_slate"
+        android:clickable="true"
+        android:focusable="true"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingStart="14dp"
+        android:paddingEnd="14dp">
+
+        <ImageView
+            android:layout_width="22dp"
+            android:layout_height="22dp"
+            android:src="@drawable/ic_mic_lucide"
+            android:tint="@color/ev_cyan"
+            android:contentDescription="Floating Mic" />
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:layout_marginStart="14dp"
+            android:orientation="vertical">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="ปุ่มไมค์ลอยทับแอปอื่น"
+                android:textColor="@color/ev_text_primary"
+                android:textSize="14sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="วงกลมจางๆ ลากย้ายได้ • กดค้างเพื่อซ่อน"
+                android:textColor="@color/ev_text_muted"
+                android:textSize="11sp" />
+        </LinearLayout>
+
+        <TextView
+            android:id="@+id/txtFloatingMicState"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:fontFamily="monospace"
+            android:text="OFF"
+            android:textColor="@color/ev_text_secondary"
+            android:textSize="12sp"
+            android:textStyle="bold" />
+    </LinearLayout>
+
     <!-- Row 4: Logs -->
     <LinearLayout
         android:id="@+id/optSettingsLogs"

@@ -841,6 +841,54 @@ class MainActivity : AppCompatActivity() {
             dialog.dismiss()
             SafeDialogs.showMaintenanceDialog(this, prefs)
         }
+        val txtMicState = view.findViewById<TextView>(R.id.txtFloatingMicState)
+        fun refreshMicState() {
+            val on = prefs.floatingMicEnabled && Settings.canDrawOverlays(this)
+            txtMicState.text = if (on) "ON" else "OFF"
+            txtMicState.setTextColor(
+                getColor(if (on) R.color.ev_emerald else R.color.ev_text_muted)
+            )
+        }
+        refreshMicState()
+
+        view.findViewById<View>(R.id.optSettingsFloatingMic).setOnClickListener {
+            val next = !prefs.floatingMicEnabled
+            if (next && !Settings.canDrawOverlays(this)) {
+                prefs.floatingMicEnabled = true
+                Toast.makeText(this, "กรุณาเปิดสิทธิ์ 'แสดงทับแอปอื่น' แล้วกลับมาแตะอีกครั้ง", Toast.LENGTH_LONG).show()
+                try {
+                    startActivity(
+                        Intent(
+                            Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                            android.net.Uri.parse("package:$packageName")
+                        ).apply { addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }
+                    )
+                } catch (_: Exception) {
+                }
+                refreshMicState()
+                return@setOnClickListener
+            }
+            prefs.floatingMicEnabled = next
+            val svc = Intent(this, com.netav.safelauncher.service.FloatingMicService::class.java)
+            if (next) {
+                try {
+                    if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+                        startForegroundService(svc)
+                    } else {
+                        startService(svc)
+                    }
+                } catch (e: Exception) {
+                    CrashLogger.warn(this, "Start FloatingMicService failed", e)
+                }
+            } else {
+                try {
+                    stopService(svc)
+                } catch (_: Exception) {
+                }
+            }
+            refreshMicState()
+        }
+
         view.findViewById<View>(R.id.optSettingsLogs).setOnClickListener {
             dialog.dismiss()
             SafeDialogs.showLogsDialog(this, prefs)

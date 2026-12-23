@@ -376,6 +376,40 @@ def reverse_geocode_location(lat: float, lon: float, lang: str = "th") -> dict[s
         return {"status": "error", "error": str(exc)}
 
 
+def check_floating_mic_status(device: str | None = None) -> dict[str, Any]:
+    """Check whether com.netav.safelauncher has SYSTEM_ALERT_WINDOW allowed for the opt-in floating mic."""
+    devs = [device] if device else connected_devices()
+    if not devs:
+        return {"status": "not_connected", "message": "No ADB device connected."}
+    target = devs[0]
+    code, out, err = run_adb(["-s", target, "shell", "appops", "get", LAUNCHER_PKG, "SYSTEM_ALERT_WINDOW"])
+    allowed = "allow" in out.lower()
+    return {
+        "status": "ok" if code == 0 else "error",
+        "device": target,
+        "overlay_allowed": allowed,
+        "raw": out,
+        "error": err if code != 0 else "",
+    }
+
+
+def set_floating_mic_overlay(allow: bool = True, device: str | None = None) -> dict[str, Any]:
+    """Grant or revoke SYSTEM_ALERT_WINDOW solely for com.netav.safelauncher (opt-in FloatingMicService)."""
+    devs = [device] if device else connected_devices()
+    if not devs:
+        return {"status": "not_connected", "message": "No ADB device connected."}
+    target = devs[0]
+    mode = "allow" if allow else "ignore"
+    code, out, err = run_adb(["-s", target, "shell", "appops", "set", LAUNCHER_PKG, "SYSTEM_ALERT_WINDOW", mode])
+    return {
+        "status": "ok" if code == 0 else "error",
+        "device": target,
+        "mode": mode,
+        "raw": out,
+        "error": err if code != 0 else "",
+    }
+
+
 def run_full_vehicle_check(device: str | None = None) -> dict[str, Any]:
     return {
         "connected_devices": connected_devices(),
@@ -487,6 +521,25 @@ TOOLS = [
         },
     },
     {
+        "name": "check_floating_mic_status",
+        "description": "Check whether NetaV Launcher has SYSTEM_ALERT_WINDOW permission for the opt-in floating mic.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {"device": {"type": "string", "description": "Optional ADB serial or IP:port"}},
+        },
+    },
+    {
+        "name": "set_floating_mic_overlay",
+        "description": "Grant (allow) or revoke (ignore) SYSTEM_ALERT_WINDOW solely for com.netav.safelauncher floating mic.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "allow": {"type": "boolean", "default": True},
+                "device": {"type": "string", "description": "Optional ADB serial or IP:port"},
+            },
+        },
+    },
+    {
         "name": "run_full_vehicle_check",
         "description": "Run all read-only ADB diagnostic checks (display, GPS, apps, launcher health) at once.",
         "inputSchema": {
@@ -506,6 +559,8 @@ DISPATCH = {
     "media_control": media_control,
     "open_car_app": open_car_app,
     "reverse_geocode_location": reverse_geocode_location,
+    "check_floating_mic_status": check_floating_mic_status,
+    "set_floating_mic_overlay": set_floating_mic_overlay,
     "run_full_vehicle_check": run_full_vehicle_check,
 }
 
