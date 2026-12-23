@@ -61,9 +61,11 @@ flowchart LR
    - จับคู่ ELM327 ใน Bluetooth Settings ของรถ (เช็คผ่าน `adb shell dumpsys bluetooth_manager`)
    - ทดสอบปุ่ม **อ่านค่า ELM327 (`AT RV` 12V + latency ms)** ในหน้า `สุขภาพแบต 112 เซลล์ & BCU`
    - ยืนยันค่า `SOH%` / `Cell Delta mV` เทียบกับ `Car Scanner ELM OBD2` (โปรไฟล์ `NETA V / Aya`)
-6. **ติดตั้งแผนที่แนะนำ (ไม่ลง GMS เต็มชุด):**
-   - **`Waze`** (จราจรสดไทย, ~150 MB, RAM ~250–400 MB)
+6. **ติดตั้งแผนที่ & ตู้ชาร์จ EV แนะนำ (ไม่ลง GMS เต็มชุด):**
+   - **`Waze`** (จราจรสดไทย, ~150 MB, RAM ~250–400 MB) — ส่ง Deep Link `waze://?ll=<lat>,<lon>&navigate=yes` ได้ฟรี
    - **`Organic Maps`** (OpenStreetMap Offline 100%, แผนที่ไทย ~400 MB, RAM ~120–200 MB)
+   - **`PugEV`** (รวมหัวชาร์จว่าง 30+ เครือข่าย 7,200+ สถานีในไทย) — สั่งเสียง **`"หาตู้ชาร์จ" / "pugev"`** เปิดตรงได้เลย (fallback `https://pugev.com`)
+   - *(MCP Maps Plugin อนาคต: ต่อ **Overpass API** + **OSRM** ฟรีเพื่อหาตู้ชาร์จ/คำนวณระยะ & แบตคงเหลือ)*
 7. **บันทึกผลลัพธ์กลับเข้าไฟล์นี้แล้ว `git commit` + `git push origin main`** เพื่อให้เครื่องหลักดึงความจำต่อได้ทันที!
 
 ---

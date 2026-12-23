@@ -101,6 +101,25 @@ class AppRepository(private val context: Context) {
     fun detectCarSettingsPackage(bound: String?, allApps: List<AppInfo>): String? =
         takeIfInstalled(bound) ?: findFirstInstalled(CAR_SETTINGS_CANDIDATES, allApps)
 
+    fun detectChargerPackage(allApps: List<AppInfo>): String? =
+        findFirstInstalled(CHARGER_CANDIDATES, allApps)
+
+    fun safeOpenWazeNavigation(hostContext: Context, query: String) {
+        val encoded = android.net.Uri.encode(query.trim())
+        val deepLink = "waze://?q=$encoded&navigate=yes"
+        val webFallback = "https://waze.com/ul?q=$encoded&navigate=yes"
+        try {
+            hostContext.startActivity(
+                Intent(Intent.ACTION_VIEW, android.net.Uri.parse(deepLink)).apply {
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
+            )
+            CrashLogger.info(appContext, "Opened Waze deep link: $query")
+        } catch (_: Exception) {
+            safeOpenUrl(hostContext, webFallback)
+        }
+    }
+
     private fun takeIfInstalled(pkg: String?): String? =
         if (isPackageInstalled(pkg)) pkg else null
 
@@ -248,6 +267,14 @@ class AppRepository(private val context: Context) {
             "com.hozon.vehicle",
             "com.neta.settings",
             "com.android.settings"
+        )
+
+        val CHARGER_CANDIDATES = listOf(
+            "com.pugev.app",
+            "com.pugev",
+            "pugev",
+            "com.plugshare.android",
+            "plugshare"
         )
     }
 }

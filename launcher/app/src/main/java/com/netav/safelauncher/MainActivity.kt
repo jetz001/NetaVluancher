@@ -1138,6 +1138,14 @@ class MainActivity : AppCompatActivity() {
             VoiceAction.OPEN_YOUTUBE -> repo.safeOpenUrl(this, "https://www.youtube.com")
             VoiceAction.OPEN_BROWSER -> repo.safeOpenUrl(this, "https://www.google.com")
             VoiceAction.OPEN_MAINTENANCE -> SafeDialogs.showMaintenanceDialog(this, prefs)
+            VoiceAction.OPEN_CHARGER -> {
+                val pkg = repo.detectChargerPackage(allApps)
+                if (pkg != null) {
+                    repo.safeLaunchPackage(this, pkg, "เปิดแอป PugEV ไม่ได้")
+                } else {
+                    repo.safeOpenUrl(this, "https://pugev.com")
+                }
+            }
             VoiceAction.MEDIA_PLAY_PAUSE -> MediaControlHelper.sendPlayPause(this)
             VoiceAction.MEDIA_NEXT -> MediaControlHelper.sendNext(this)
             VoiceAction.MEDIA_PREV -> MediaControlHelper.sendPrevious(this)

@@ -19,6 +19,8 @@ class VoiceCommandRouterTest {
         assertEquals(VoiceAction.OPEN_YOUTUBE, VoiceCommandRouter.parse("เปิดยูทูปหน่อย"))
         assertEquals(VoiceAction.OPEN_BROWSER, VoiceCommandRouter.parse("เปิดเบราว์เซอร์"))
         assertEquals(VoiceAction.OPEN_MAINTENANCE, VoiceCommandRouter.parse("เช็คระยะสลับยาง"))
+        assertEquals(VoiceAction.OPEN_CHARGER, VoiceCommandRouter.parse("หาตู้ชาร์จหน่อย"))
+        assertEquals(VoiceAction.OPEN_CHARGER, VoiceCommandRouter.parse("เปิด pugev"))
         assertEquals(VoiceAction.UNKNOWN, VoiceCommandRouter.parse("วันนี้อากาศดีไหม"))
     }
 }
