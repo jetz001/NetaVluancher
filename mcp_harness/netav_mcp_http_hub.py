@@ -330,25 +330,43 @@ def make_handler(token: str | None, device: str | None):
             if self.path == "/voice":
                 audio_b64 = str(body.get("audio_base64", "")).strip()
                 mime_type = str(body.get("mime_type", "audio/mp4")).strip() or "audio/mp4"
-                gem_key = os.environ.get("GEMINI_API_KEY", "").strip()
-                gem_model = os.environ.get("GEMINI_MODEL", llm_fallback.DEFAULT_GEMINI_MODEL).strip()
+                gem_keys = [
+                    k.strip()
+                    for k in (os.environ.get("GEMINI_API_KEYS") or os.environ.get("GEMINI_API_KEY", "")).split(",")
+                    if k.strip()
+                ]
+                gem_models_env = os.environ.get("GEMINI_MODELS", "").strip()
+                gem_models = (
+                    [m.strip() for m in gem_models_env.split(",") if m.strip()]
+                    if gem_models_env
+                    else [os.environ.get("GEMINI_MODEL", llm_fallback.DEFAULT_GEMINI_MODEL).strip(), *llm_fallback.DEFAULT_GEMINI_AUDIO_MODELS]
+                )
+                # Deduplicate preserving order
+                gem_models = list(dict.fromkeys([m for m in gem_models if m]))
+                nv_key = os.environ.get("NVIDIA_API_KEY", "").strip()
                 if not audio_b64:
                     self._send_json(400, {"error": "missing_audio", "message": "audio_base64 is required"})
                     return
-                if not gem_key:
+                if not gem_keys and not nv_key:
                     resp_payload: dict[str, Any] = {
                         "status": "ok",
                         "mode": "read_only",
                         "provider": "local_audio_stub",
                         "tool": "voice_received",
-                        "reply": f"รับเสียงแล้ว ({len(audio_b64)} bytes b64) — กรุณาตั้งค่า GEMINI_API_KEY บน Hub เพื่อถอดเสียงภาษาไทย",
+                        "reply": f"รับเสียงแล้ว ({len(audio_b64)} bytes b64) — กรุณาตั้งค่า GEMINI_API_KEYS หรือ NVIDIA_API_KEY บน Hub",
                         "data": {"mime_type": mime_type, "b64_length": len(audio_b64)},
                     }
                     _maybe_attach_tts(resp_payload, body, resp_payload["reply"])
                     self._send_json(200, resp_payload)
                     return
                 try:
-                    result = llm_fallback.call_gemini_audio(audio_b64, mime_type, gem_key, model=gem_model)
+                    result = llm_fallback.call_voice_with_fallback(
+                        audio_b64,
+                        mime_type,
+                        gemini_keys=gem_keys,
+                        gemini_models=gem_models,
+                        nvidia_api_key=nv_key,
+                    )
                     resp_payload = {
                         "status": "ok",
                         "mode": "read_only",

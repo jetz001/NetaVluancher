@@ -56,6 +56,8 @@ class UsbGpsClient(context: Context) {
     private var lastLat: Double? = null
     private var lastLon: Double? = null
     private var lastSpeedKmh: Float? = null
+    private var lastBearing: Float? = null
+    private var prevBearingLoc: Location? = null
     private var lastSats: Int = 0
     private var lastHdop: Float? = null
 
@@ -302,6 +304,14 @@ class UsbGpsClient(context: Context) {
                 accuracy = ((lastHdop ?: 1.5f) * 5f).coerceIn(3f, 50f)
                 lastSpeedKmh?.let { speed = it / 3.6f }
             }
+            val prev = prevBearingLoc
+            if (prev != null && prev.distanceTo(loc) >= 4f && (lastSpeedKmh ?: 0f) >= 2f) {
+                lastBearing = prev.bearingTo(loc).let { if (it < 0f) it + 360f else it }
+                prevBearingLoc = loc
+            } else if (prev == null) {
+                prevBearingLoc = loc
+            }
+            lastBearing?.let { loc.bearing = it }
             pushMockLocation(loc)
             postUpdate(
                 UsbGpsUpdate(
@@ -378,6 +388,7 @@ class UsbGpsClient(context: Context) {
                 time = System.currentTimeMillis()
                 elapsedRealtimeNanos = SystemClock.elapsedRealtimeNanos()
                 if (source.hasSpeed()) speed = source.speed
+                if (source.hasBearing()) bearing = source.bearing
                 altitude = 0.0
             }
             lm.setTestProviderLocation(LocationManager.GPS_PROVIDER, mock)

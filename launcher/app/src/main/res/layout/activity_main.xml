@@ -211,6 +211,25 @@
                         android:textSize="10sp" />
                 </LinearLayout>
             </LinearLayout>
+
+            <!-- Quick subtle Maps pill on right edge (tap or swipe LEFT to jump into Organic Maps / Waze) -->
+            <TextView
+                android:id="@+id/btnQuickMapsPill"
+                android:layout_width="wrap_content"
+                android:layout_height="34dp"
+                android:layout_gravity="bottom|end"
+                android:layout_marginEnd="14dp"
+                android:layout_marginBottom="12dp"
+                android:background="@drawable/bg_glass_dialog"
+                android:clickable="true"
+                android:focusable="true"
+                android:gravity="center"
+                android:paddingStart="14dp"
+                android:paddingEnd="14dp"
+                android:text="แผนที่ ›"
+                android:textColor="@color/ev_cyan"
+                android:textSize="12sp"
+                android:textStyle="bold" />
         </FrameLayout>
 
         <!-- Live Trip Distance Toggle & Real-Time Summary Strip -->

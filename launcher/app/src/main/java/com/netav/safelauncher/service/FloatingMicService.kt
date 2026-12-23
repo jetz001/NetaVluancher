@@ -73,23 +73,52 @@ class FloatingMicService : Service() {
         windowManager = wm
         val d = resources.displayMetrics.density
         val sizePx = (52 * d).toInt()
+        val gapPx = (8 * d).toInt()
+
+        val row = android.widget.LinearLayout(this).apply {
+            orientation = android.widget.LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            alpha = IDLE_ALPHA
+        }
+
+        val homeBtn = ImageView(this).apply {
+            setImageResource(R.drawable.ic_home)
+            setColorFilter(Color.parseColor("#ECEAE4"))
+            val pad = (13 * d).toInt()
+            setPadding(pad, pad, pad, pad)
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(Color.parseColor("#CC14181F"))
+                setStroke((1 * d).toInt().coerceAtLeast(1), Color.parseColor("#8830D158"))
+            }
+            setOnClickListener {
+                val i = Intent(this@FloatingMicService, MainActivity::class.java).apply {
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                }
+                startActivity(i)
+            }
+        }
 
         val icon = ImageView(this).apply {
             setImageResource(R.drawable.ic_mic_lucide)
             setColorFilter(Color.parseColor("#ECEAE4"))
             val pad = (13 * d).toInt()
             setPadding(pad, pad, pad, pad)
-            alpha = IDLE_ALPHA
             background = GradientDrawable().apply {
                 shape = GradientDrawable.OVAL
-                setColor(Color.parseColor("#AA14181F"))
+                setColor(Color.parseColor("#CC14181F"))
                 setStroke((1 * d).toInt().coerceAtLeast(1), Color.parseColor("#886EA8FF"))
             }
         }
 
+        row.addView(homeBtn, android.widget.LinearLayout.LayoutParams(sizePx, sizePx).apply {
+            marginEnd = gapPx
+        })
+        row.addView(icon, android.widget.LinearLayout.LayoutParams(sizePx, sizePx))
+
         val params = WindowManager.LayoutParams(
-            sizePx,
-            sizePx,
+            WindowManager.LayoutParams.WRAP_CONTENT,
+            WindowManager.LayoutParams.WRAP_CONTENT,
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
                 WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
@@ -114,7 +143,7 @@ class FloatingMicService : Service() {
                     startX = params.x
                     startY = params.y
                     isDragging = false
-                    v.alpha = ACTIVE_ALPHA
+                    row.alpha = ACTIVE_ALPHA
                     false
                 }
                 MotionEvent.ACTION_MOVE -> {
@@ -125,14 +154,14 @@ class FloatingMicService : Service() {
                         params.x = (startX + dx).coerceAtLeast(0)
                         params.y = (startY + dy).coerceAtLeast(0)
                         try {
-                            wm.updateViewLayout(v, params)
+                            wm.updateViewLayout(row, params)
                         } catch (_: Exception) {
                         }
                     }
                     isDragging
                 }
                 MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                    v.alpha = IDLE_ALPHA
+                    row.alpha = IDLE_ALPHA
                     if (isDragging) {
                         prefs.floatingMicX = params.x
                         prefs.floatingMicY = params.y
@@ -159,16 +188,16 @@ class FloatingMicService : Service() {
 
         icon.setOnLongClickListener {
             prefs.floatingMicEnabled = false
-            Toast.makeText(this, "ปิดปุ่มไมค์ลอยแล้ว (เปิดใหม่ได้ที่ LOG → ตั้งค่า API / Mic)", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, "ปิดปุ่มลอยแล้ว (เปิดใหม่ได้ที่ SETTING)", Toast.LENGTH_SHORT).show()
             stopSelf()
             true
         }
 
         try {
-            wm.addView(icon, params)
-            bubbleView = icon
+            wm.addView(row, params)
+            bubbleView = row
             layoutParams = params
-            CrashLogger.info(this, "FloatingMicService started (opt-in)")
+            CrashLogger.info(this, "FloatingMicService started (opt-in Home+Mic pill)")
         } catch (e: Exception) {
             CrashLogger.warn(this, "Cannot add floating mic overlay", e)
             stopSelf()

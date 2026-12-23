@@ -41,7 +41,6 @@ class MainActivity : AppCompatActivity() {
     private lateinit var dbHelper: com.netav.safelauncher.data.NetaVDatabaseHelper
     private lateinit var repo: AppRepository
     private lateinit var gpsHelper: GpsSpeedHelper
-    private lateinit var usbGpsClient: com.netav.safelauncher.util.UsbGpsClient
     private var usbGpsActiveFix: Boolean = false
     private lateinit var voiceRecorder: VoiceRecorderHelper
     private val liveTripTracker = com.netav.safelauncher.util.LiveTripTracker()
@@ -82,6 +81,7 @@ class MainActivity : AppCompatActivity() {
 
     private lateinit var pinnedAdapter: AppGridAdapter
     private lateinit var allAppsAdapter: AppGridAdapter
+    private lateinit var swipeDetector: android.view.GestureDetector
 
     private var allApps: List<AppInfo> = emptyList()
     private var lastGpsSnapshot: GpsSnapshot = GpsSnapshot()
@@ -117,11 +117,12 @@ class MainActivity : AppCompatActivity() {
         dbHelper.migrateFromPrefsIfEmpty(prefs)
         repo = AppRepository(this)
         gpsHelper = GpsSpeedHelper(this)
-        usbGpsClient = com.netav.safelauncher.util.UsbGpsClient(this)
+        com.netav.safelauncher.service.UsbGpsBridgeService.start(this)
         voiceRecorder = VoiceRecorderHelper(this)
         audioManager = getSystemService(AUDIO_SERVICE) as android.media.AudioManager
 
         bindViews()
+        setupSwipeToMaps()
         setupLists()
         setupActions()
         setupHomeSliders()
@@ -182,7 +183,7 @@ class MainActivity : AppCompatActivity() {
                 }
             }
         }
-        usbGpsClient.start { u ->
+        val onUsbUpdate: (com.netav.safelauncher.util.UsbGpsUpdate) -> Unit = { u ->
             CrashLogger.info(this, "USB GPS: ${u.statusText}")
             val uLoc = u.location
             if (u.hasFix && uLoc != null) {
@@ -226,6 +227,8 @@ class MainActivity : AppCompatActivity() {
                 }
             }
         }
+        com.netav.safelauncher.service.UsbGpsBridgeService.uiListener = onUsbUpdate
+        com.netav.safelauncher.service.UsbGpsBridgeService.lastUpdate?.let(onUsbUpdate)
     }
 
     override fun onNewIntent(intent: Intent?) {
@@ -247,8 +250,8 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onStop() {
+        com.netav.safelauncher.service.UsbGpsBridgeService.uiListener = null
         gpsHelper.stop()
-        // Keep usbGpsClient alive in background so Organic Maps / Waze continue receiving VK-162 Mock Location!
         super.onStop()
     }
 
@@ -281,6 +284,42 @@ class MainActivity : AppCompatActivity() {
         btnDriveModeToggle = findViewById(R.id.btnDriveModeToggle)
         pinnedHeader = findViewById(R.id.pinnedHeader)
         pinnedRecycler = findViewById(R.id.pinnedRecycler)
+    }
+
+    private fun setupSwipeToMaps() {
+        swipeDetector = android.view.GestureDetector(
+            this,
+            object : android.view.GestureDetector.SimpleOnGestureListener() {
+                override fun onFling(
+                    e1: android.view.MotionEvent?,
+                    e2: android.view.MotionEvent,
+                    velocityX: Float,
+                    velocityY: Float
+                ): Boolean {
+                    val startX = e1?.x ?: return false
+                    val startY = e1.y
+                    val dx = e2.x - startX
+                    val dy = e2.y - startY
+                    // Swipe LEFT from right to left (ignore vertical scrolling and SeekBar drags)
+                    if (dx < -160f && kotlin.math.abs(dx) > kotlin.math.abs(dy) * 1.6f && kotlin.math.abs(velocityX) > 250f) {
+                        val mapsPkg = repo.detectMapsPackage(prefs.boundMapsPackage, allApps)
+                        if (mapsPkg != null) {
+                            repo.safeLaunchPackage(this@MainActivity, mapsPkg, "ไม่พบแอปแผนที่")
+                            return true
+                        }
+                    }
+                    return false
+                }
+            }
+        )
+    }
+
+    override fun dispatchTouchEvent(ev: android.view.MotionEvent): Boolean {
+        // Only trigger swipe-left in the upper/middle hero & button area (never hijack Volume/Dim sliders)
+        if (::swipeDetector.isInitialized && ev.y > 260f && ev.y < resources.displayMetrics.heightPixels - 600f) {
+            swipeDetector.onTouchEvent(ev)
+        }
+        return super.dispatchTouchEvent(ev)
     }
 
     private fun setupLists() {
@@ -445,6 +484,10 @@ class MainActivity : AppCompatActivity() {
         }
         findViewById<View>(R.id.btnOpenApps).setOnClickListener {
             showAllAppsDialog()
+        }
+        findViewById<View>(R.id.btnQuickMapsPill).setOnClickListener {
+            val mapsPkg = repo.detectMapsPackage(prefs.boundMapsPackage, allApps)
+            repo.safeLaunchPackage(this, mapsPkg, "ไม่พบแอปแผนที่ (เช่น Organic Maps / Waze)")
         }
         findViewById<View>(R.id.btnAnalysis).setOnClickListener {
             showAnalysisDialog()
@@ -1521,25 +1564,30 @@ class MainActivity : AppCompatActivity() {
                 runOnUiThread {
                     dialog.dismiss()
                     CrashLogger.ai(this, "← VOICE ok=$ok ${elapsedMs}ms tts=${!ttsB64.isNullOrBlank()} | $preview")
+                    // Execute recognized action directly without blocking modal popup while driving
+                    if (ok && reply.isNotBlank()) {
+                        val navDest = extractNavigationDestination(reply)
+                        if (navDest != null) {
+                            launchMapsDestination(navDest)
+                        } else {
+                            val parsed = VoiceCommandRouter.parse(reply)
+                            if (parsed != VoiceAction.UNKNOWN) {
+                                handleVoiceCommand(reply)
+                            } else if (reply.contains("แผนที่") || reply.contains("แมพ") || reply.contains("นำทาง") || reply.contains("เส้นทาง")) {
+                                val mapsPkg = repo.detectMapsPackage(prefs.boundMapsPackage, allApps)
+                                repo.safeLaunchPackage(this, mapsPkg, "ไม่พบแอปแผนที่ (เช่น Organic Maps / Waze)")
+                            }
+                        }
+                    }
+                    // Speak reply aloud (if enabled) and show auto-dismissing Toast instead of modal dialog
                     if (ok && prefs.ttsReplyEnabled && !ttsB64.isNullOrBlank()) {
                         com.netav.safelauncher.util.TtsPlayerHelper.playBase64Mp3(this, ttsB64)
                     }
-                    android.app.AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
-                        .setTitle(if (ok) "คำตอบจาก AI / MCP" else "Voice API")
-                        .setMessage(reply)
-                        .setNeutralButton(if (prefs.ttsReplyEnabled) "🔇 ปิดเสียง AI" else "🔊 เปิดเสียง AI") { _, _ ->
-                            val next = !prefs.ttsReplyEnabled
-                            prefs.ttsReplyEnabled = next
-                            if (!next) com.netav.safelauncher.util.TtsPlayerHelper.stop()
-                            Toast.makeText(
-                                this,
-                                if (next) "เปิดอ่านคำตอบ AI ออกลำโพงแล้ว" else "ปิดเสียงอ่านคำตอบ AI แล้ว (โหมดเงียบ)",
-                                Toast.LENGTH_SHORT
-                            ).show()
-                        }
-                        .setPositiveButton("ปิด", null)
-                        .setOnDismissListener { com.netav.safelauncher.util.TtsPlayerHelper.stop() }
-                        .show()
+                    Toast.makeText(
+                        this,
+                        if (ok) reply else "Voice API: $reply",
+                        Toast.LENGTH_LONG
+                    ).show()
                 }
             }
         }
@@ -1658,6 +1706,34 @@ class MainActivity : AppCompatActivity() {
             CrashLogger.info(this, "Voice transcript: $spoken")
             if (!spoken.isNullOrBlank()) {
                 handleVoiceCommand(spoken)
+            }
+        }
+    }
+
+    private fun extractNavigationDestination(text: String): String? {
+        val m = Regex("(?:นำทางไป|ไปที่|เปิดเส้นทางไป)\\s*[:：]?\\s*(.+)").find(text.trim()) ?: return null
+        val dest = m.groupValues[1].trim().trim('"', '\'', '.', '!', '?', ' ')
+        return dest.takeIf { it.length >= 2 }
+    }
+
+    private fun launchMapsDestination(destination: String) {
+        val mapsPkg = repo.detectMapsPackage(prefs.boundMapsPackage, allApps)
+        val encoded = android.net.Uri.encode(destination)
+        val geoIntent = Intent(Intent.ACTION_VIEW, android.net.Uri.parse("geo:0,0?q=$encoded")).apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            if (mapsPkg != null) setPackage(mapsPkg)
+        }
+        try {
+            startActivity(geoIntent)
+            CrashLogger.info(this, "Nav intent launched: $destination ($mapsPkg)")
+        } catch (_: Exception) {
+            try {
+                // Fallback without explicit package restriction
+                startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("geo:0,0?q=$encoded")).apply {
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                })
+            } catch (_: Exception) {
+                repo.safeLaunchPackage(this, mapsPkg, "ไม่พบแอปแผนที่สำหรับนำทาง")
             }
         }
     }
@@ -1790,7 +1866,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onDestroy() {
-        usbGpsClient.stop()
+        com.netav.safelauncher.service.UsbGpsBridgeService.uiListener = null
         com.netav.safelauncher.util.TtsPlayerHelper.stop()
         super.onDestroy()
     }

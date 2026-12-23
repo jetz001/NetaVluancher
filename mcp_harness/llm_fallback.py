@@ -59,13 +59,17 @@ DEFAULT_OPENROUTER_MODELS = [
     "qwen/qwen-2.5-72b-instruct:free",
     "mistralai/mistral-small-3.1-24b-instruct:free",
 ]
-DEFAULT_GEMINI_MODEL = "gemini-2.5-flash-lite"
+DEFAULT_GEMINI_MODEL = "gemini-3.5-flash-lite"
 
 SYSTEM_PROMPT = (
     "You are NetaV Safe Assistant (Read-Only) for a Neta V EV "
     "(alps/ac8257_demo, Android 9 API 28, 1080x1920 240dpi, 1P112S 38.5 kWh LFP pack). "
     "Answer very concisely in Thai (1-2 short sentences, safe to glance while driving). "
-    "Hardware facts: stock head unit has no gps_drv (use VK-162 USB GPS or BT GPS with Mock Location); "
+    "Hardware facts: VK-162 USB GPS (u-blox 7) is CONNECTED and providing live GPS (±4m) via Mock Location Bridge; "
+    "NEVER claim GPS is unavailable unless the user explicitly says so. "
+    "When the user asks to navigate to a SPECIFIC place (e.g., home, condo, charger, shop), reply with EXACTLY 'นำทางไป: <place name>' (no extra fluff) so the launcher searches & routes directly in Maps. "
+    "When the user asks to just open maps / play music / open apps without a destination, reply concisely with the matching action phrase "
+    "such as 'เปิดแผนที่', 'เปิดยูทูบ', 'เปิดเพลง', 'หยุดเพลง', 'เพิ่มเสียง', 'ลดเสียง' so the launcher executes it immediately; "
     "storage uses local SQLite 4 tables (trips, charging_sessions, battery_health_logs, maintenance_logs — no Vector DB needed); "
     "audio PTT temp file netav_ptt.m4a is deleted immediately after sending. "
     "Use read-only MCP tools when relevant (including reverse_geocode_location for Thai ต./อ./จ. place names, "
@@ -320,6 +324,79 @@ def call_gemini_audio(
     if not reply:
         raise RuntimeError("Gemini audio returned empty text")
     return {"provider": f"gemini-audio:{model}", "tool": "voice_direct", "reply": reply, "data": {}}
+
+
+DEFAULT_GEMINI_AUDIO_MODELS = [
+    "gemini-3.5-flash-lite",
+    "gemini-3.5-flash",
+]
+DEFAULT_NVIDIA_OMNI_MODEL = "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning"
+
+
+def call_nvidia_omni_audio(
+    audio_base64: str,
+    mime_type: str,
+    api_key: str,
+    model: str = DEFAULT_NVIDIA_OMNI_MODEL,
+    post_fn: Callable[..., dict[str, Any]] = _http_post_json,
+) -> dict[str, Any]:
+    """Fallback Thai voice command via NVIDIA Nemotron 3 Nano Omni (OpenAI-compatible)."""
+    audio_fmt = "mp4" if "mp4" in (mime_type or "").lower() else "wav"
+    payload = {
+        "model": model,
+        "messages": [
+            {"role": "system", "content": SYSTEM_PROMPT},
+            {
+                "role": "user",
+                "content": [
+                    {"type": "text", "text": "ฟังเสียงภาษาไทยนี้แล้วตอบสั้นๆ กระชับสำหรับคนขับรถ Neta V"},
+                    {"type": "input_audio", "input_audio": {"data": audio_base64, "format": audio_fmt}},
+                ],
+            },
+        ],
+        "temperature": 0.2,
+        "max_tokens": 256,
+    }
+    headers = {"Content-Type": "application/json", "Authorization": f"Bearer {api_key}"}
+    resp = post_fn(NVIDIA_CHAT_URL, payload, headers, 20)
+    reply = (resp["choices"][0]["message"].get("content") or "").strip()
+    if not reply:
+        raise RuntimeError("NVIDIA Omni audio returned empty text")
+    return {"provider": f"nvidia-audio:{model}", "tool": "voice_direct", "reply": reply, "data": {}}
+
+
+def call_voice_with_fallback(
+    audio_base64: str,
+    mime_type: str,
+    gemini_keys: list[str] | None = None,
+    gemini_models: list[str] | None = None,
+    nvidia_api_key: str | None = None,
+    post_fn: Callable[..., dict[str, Any]] = _http_post_json,
+) -> dict[str, Any]:
+    """Multi-key, multi-model voice fallback: Gemini keys/models -> NVIDIA Omni."""
+    raw_keys = gemini_keys if gemini_keys is not None else [
+        k.strip()
+        for k in (os.environ.get("GEMINI_API_KEYS") or os.environ.get("GEMINI_API_KEY", "")).split(",")
+        if k.strip()
+    ]
+    models = gemini_models if gemini_models is not None else list(DEFAULT_GEMINI_AUDIO_MODELS)
+    nv_key = (nvidia_api_key if nvidia_api_key is not None else os.environ.get("NVIDIA_API_KEY", "")).strip()
+
+    errors: list[str] = []
+    for key in raw_keys:
+        for model in models:
+            try:
+                return call_gemini_audio(audio_base64, mime_type, key, model=model, post_fn=post_fn)
+            except Exception as exc:
+                errors.append(f"gemini:{model}: {exc}")
+
+    if nv_key:
+        try:
+            return call_nvidia_omni_audio(audio_base64, mime_type, nv_key, post_fn=post_fn)
+        except Exception as exc:
+            errors.append(f"nvidia-omni: {exc}")
+
+    raise RuntimeError("; ".join(errors) if errors else "No voice API keys configured on Hub")
 
 
 def resolve_with_fallback(

@@ -59,6 +59,10 @@
         </activity>
 
         <service
+            android:name=".service.UsbGpsBridgeService"
+            android:exported="false" />
+
+        <service
             android:name=".service.FloatingMicService"
             android:exported="false" />
 

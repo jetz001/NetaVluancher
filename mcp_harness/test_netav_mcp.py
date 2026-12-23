@@ -139,7 +139,7 @@ class NetaVMcpHarnessTest(unittest.TestCase):
                 local_router_fn=lambda p, d: ("local", "local-reply", {}),
                 post_fn=always_fail,
             )
-            self.assertEqual(res["provider"], "gemini:gemini-2.5-flash-lite")
+            self.assertEqual(res["provider"], "gemini:gemini-3.5-flash-lite")
             self.assertEqual(res["reply"], "ตอบจาก Gemini สำรองครับ")
             self.assertTrue(len(res["fallback_trace"]) == 1)
 

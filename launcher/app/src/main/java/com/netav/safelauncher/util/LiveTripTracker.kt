@@ -74,8 +74,9 @@ class LiveTripTracker {
         var accepted = false
         if (prevLat != null && prevLon != null) {
             val deltaM = haversineMeters(prevLat, prevLon, lat, lon)
-            // Ignore stationary jitter (< 3 m) and bogus jumps (> 500 m single fix)
-            if (deltaM in 3.0..500.0) {
+            val parkedDrift = speedKmh != null && speedKmh < 1.5f && deltaM < 15.0
+            // Ignore stationary GPS drift (< 6 m, or < 15 m while speed < 1.5 km/h) and bogus jumps (> 500 m)
+            if (!parkedDrift && deltaM in 6.0..500.0) {
                 distanceMeters += deltaM
                 lastLat = lat
                 lastLon = lon
