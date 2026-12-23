@@ -24,18 +24,31 @@
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_marginTop="4dp"
-        android:layout_marginBottom="14dp"
+        android:layout_marginBottom="10dp"
         android:text="ตั้งค่าแอป"
         android:textColor="@color/ev_text_primary"
         android:textSize="20sp"
         android:textStyle="bold" />
 
-    <!-- Row 1: Margins -->
+    <!-- ==================== CATEGORY 1: DISPLAY & UI ==================== -->
+    <TextView
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="4dp"
+        android:layout_marginBottom="6dp"
+        android:fontFamily="monospace"
+        android:letterSpacing="0.12"
+        android:text="หน้าจอ &amp; การใช้งาน"
+        android:textColor="@color/ev_cyan"
+        android:textSize="11sp"
+        android:textStyle="bold" />
+
+    <!-- Margins -->
     <LinearLayout
         android:id="@+id/optSettingsMargins"
         android:layout_width="match_parent"
-        android:layout_height="60dp"
-        android:layout_marginBottom="8dp"
+        android:layout_height="56dp"
+        android:layout_marginBottom="7dp"
         android:background="@drawable/bg_tile_slate"
         android:clickable="true"
         android:focusable="true"
@@ -45,8 +58,8 @@
         android:paddingEnd="14dp">
 
         <ImageView
-            android:layout_width="22dp"
-            android:layout_height="22dp"
+            android:layout_width="20dp"
+            android:layout_height="20dp"
             android:src="@drawable/ic_margins"
             android:tint="@color/ev_cyan"
             android:contentDescription="Margins" />
@@ -55,7 +68,7 @@
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:layout_marginStart="14dp"
+            android:layout_marginStart="12dp"
             android:orientation="vertical">
 
             <TextView
@@ -63,7 +76,7 @@
                 android:layout_height="wrap_content"
                 android:text="ขอบจอ / Margin"
                 android:textColor="@color/ev_text_primary"
-                android:textSize="14sp"
+                android:textSize="13sp"
                 android:textStyle="bold" />
 
             <TextView
@@ -82,270 +95,12 @@
             android:textSize="20sp" />
     </LinearLayout>
 
-    <!-- Row 1.5: Electricity Tariff -->
-    <LinearLayout
-        android:id="@+id/optSettingsTariff"
-        android:layout_width="match_parent"
-        android:layout_height="60dp"
-        android:layout_marginBottom="8dp"
-        android:background="@drawable/bg_tile_slate"
-        android:clickable="true"
-        android:focusable="true"
-        android:gravity="center_vertical"
-        android:orientation="horizontal"
-        android:paddingStart="14dp"
-        android:paddingEnd="14dp">
-
-        <ImageView
-            android:layout_width="22dp"
-            android:layout_height="22dp"
-            android:src="@drawable/ic_efficiency"
-            android:tint="@color/ev_emerald"
-            android:contentDescription="Electricity Tariff" />
-
-        <LinearLayout
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:layout_marginStart="14dp"
-            android:orientation="vertical">
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="เรทค่าไฟ / ประสิทธิภาพรถ"
-                android:textColor="@color/ev_text_primary"
-                android:textSize="14sp"
-                android:textStyle="bold" />
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="ตั้งค่าบาท/kWh และความจุแบต 38.5 kWh"
-                android:textColor="@color/ev_text_muted"
-                android:textSize="11sp" />
-        </LinearLayout>
-
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="›"
-            android:textColor="@color/ev_text_secondary"
-            android:textSize="20sp" />
-    </LinearLayout>
-
-    <!-- Row 2: API / Model / MCP Hub -->
-    <LinearLayout
-        android:id="@+id/optSettingsApi"
-        android:layout_width="match_parent"
-        android:layout_height="60dp"
-        android:layout_marginBottom="8dp"
-        android:background="@drawable/bg_tile_slate"
-        android:clickable="true"
-        android:focusable="true"
-        android:gravity="center_vertical"
-        android:orientation="horizontal"
-        android:paddingStart="14dp"
-        android:paddingEnd="14dp">
-
-        <ImageView
-            android:layout_width="22dp"
-            android:layout_height="22dp"
-            android:src="@drawable/ic_mic_lucide"
-            android:tint="@color/ev_amber"
-            android:contentDescription="API and MCP Hub" />
-
-        <LinearLayout
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:layout_marginStart="14dp"
-            android:orientation="vertical">
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="API Key / โมเดล / MCP Hub"
-                android:textColor="@color/ev_text_primary"
-                android:textSize="14sp"
-                android:textStyle="bold" />
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="OpenRouter · Gemini · Endpoint Fallback"
-                android:textColor="@color/ev_text_muted"
-                android:textSize="11sp" />
-        </LinearLayout>
-
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="›"
-            android:textColor="@color/ev_text_secondary"
-            android:textSize="20sp" />
-    </LinearLayout>
-
-    <!-- Row 3: Maintenance & LFP Balance -->
-    <LinearLayout
-        android:id="@+id/optSettingsMaintenance"
-        android:layout_width="match_parent"
-        android:layout_height="60dp"
-        android:layout_marginBottom="8dp"
-        android:background="@drawable/bg_tile_slate"
-        android:clickable="true"
-        android:focusable="true"
-        android:gravity="center_vertical"
-        android:orientation="horizontal"
-        android:paddingStart="14dp"
-        android:paddingEnd="14dp">
-
-        <ImageView
-            android:layout_width="22dp"
-            android:layout_height="22dp"
-            android:src="@drawable/ic_battery"
-            android:tint="@color/ev_emerald"
-            android:contentDescription="Maintenance" />
-
-        <LinearLayout
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:layout_marginStart="14dp"
-            android:orientation="vertical">
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="แจ้งเตือนดูแลรถ &amp; LFP Balance"
-                android:textColor="@color/ev_text_primary"
-                android:textSize="14sp"
-                android:textStyle="bold" />
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="รอบเช็กระยะ · ชาร์จ 100% ปรับสมดุลเซลล์"
-                android:textColor="@color/ev_text_muted"
-                android:textSize="11sp" />
-        </LinearLayout>
-
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="›"
-            android:textColor="@color/ev_text_secondary"
-            android:textSize="20sp" />
-    </LinearLayout>
-
-    <!-- Row: Floating Mic Toggle (Opt-in, Default: OFF) -->
-    <LinearLayout
-        android:id="@+id/optSettingsFloatingMic"
-        android:layout_width="match_parent"
-        android:layout_height="60dp"
-        android:layout_marginBottom="8dp"
-        android:background="@drawable/bg_tile_slate"
-        android:clickable="true"
-        android:focusable="true"
-        android:gravity="center_vertical"
-        android:orientation="horizontal"
-        android:paddingStart="14dp"
-        android:paddingEnd="14dp">
-
-        <ImageView
-            android:layout_width="22dp"
-            android:layout_height="22dp"
-            android:src="@drawable/ic_mic_lucide"
-            android:tint="@color/ev_cyan"
-            android:contentDescription="Floating Mic" />
-
-        <LinearLayout
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:layout_marginStart="14dp"
-            android:orientation="vertical">
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="ปุ่มไมค์ลอยทับแอปอื่น"
-                android:textColor="@color/ev_text_primary"
-                android:textSize="14sp"
-                android:textStyle="bold" />
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="วงกลมจางๆ ลากย้ายได้ • กดค้างเพื่อซ่อน"
-                android:textColor="@color/ev_text_muted"
-                android:textSize="11sp" />
-        </LinearLayout>
-
-        <TextView
-            android:id="@+id/txtFloatingMicState"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:fontFamily="monospace"
-            android:text="OFF"
-            android:textColor="@color/ev_text_secondary"
-            android:textSize="12sp"
-            android:textStyle="bold" />
-    </LinearLayout>
-
-    <!-- Row: Thai TTS Reply Toggle -->
-    <LinearLayout
-        android:id="@+id/optSettingsTtsReply"
-        android:layout_width="match_parent"
-        android:layout_height="56dp"
-        android:layout_marginBottom="8dp"
-        android:background="@drawable/bg_tile_slate"
-        android:clickable="true"
-        android:focusable="true"
-        android:gravity="center_vertical"
-        android:orientation="horizontal"
-        android:paddingStart="14dp"
-        android:paddingEnd="14dp">
-
-        <LinearLayout
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:orientation="vertical">
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="อ่านคำตอบ AI ออกลำโพง (TTS ไทย)"
-                android:textColor="@color/ev_text_primary"
-                android:textSize="13sp"
-                android:textStyle="bold" />
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="ส่งเสียงสั้นๆ จาก MCP Hub ไม่กินสเปคจอรถ"
-                android:textColor="@color/ev_text_muted"
-                android:textSize="11sp" />
-        </LinearLayout>
-
-        <TextView
-            android:id="@+id/txtTtsReplyState"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:fontFamily="monospace"
-            android:text="ON"
-            android:textColor="@color/ev_emerald"
-            android:textSize="12sp"
-            android:textStyle="bold" />
-    </LinearLayout>
-
-    <!-- Row: Weather Badge Toggle -->
+    <!-- Weather Badge Toggle -->
     <LinearLayout
         android:id="@+id/optSettingsWeather"
         android:layout_width="match_parent"
-        android:layout_height="56dp"
-        android:layout_marginBottom="8dp"
+        android:layout_height="54dp"
+        android:layout_marginBottom="7dp"
         android:background="@drawable/bg_tile_slate"
         android:clickable="true"
         android:focusable="true"
@@ -387,106 +142,12 @@
             android:textStyle="bold" />
     </LinearLayout>
 
-    <!-- Row: Monthly EV Cost Summary Toggle -->
-    <LinearLayout
-        android:id="@+id/optSettingsMonthlyCost"
-        android:layout_width="match_parent"
-        android:layout_height="56dp"
-        android:layout_marginBottom="8dp"
-        android:background="@drawable/bg_tile_slate"
-        android:clickable="true"
-        android:focusable="true"
-        android:gravity="center_vertical"
-        android:orientation="horizontal"
-        android:paddingStart="14dp"
-        android:paddingEnd="14dp">
-
-        <LinearLayout
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:orientation="vertical">
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="สรุปค่าไฟ &amp; ประหยัดน้ำมันรายเดือน"
-                android:textColor="@color/ev_text_primary"
-                android:textSize="13sp"
-                android:textStyle="bold" />
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="คำนวณ kWh / บาท/กม. จาก SQLite"
-                android:textColor="@color/ev_text_muted"
-                android:textSize="11sp" />
-        </LinearLayout>
-
-        <TextView
-            android:id="@+id/txtMonthlyCostState"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:fontFamily="monospace"
-            android:text="ON"
-            android:textColor="@color/ev_emerald"
-            android:textSize="12sp"
-            android:textStyle="bold" />
-    </LinearLayout>
-
-    <!-- Row: Battery 12V & Cell Delta Alert Toggle -->
-    <LinearLayout
-        android:id="@+id/optSettingsBatteryAlert"
-        android:layout_width="match_parent"
-        android:layout_height="56dp"
-        android:layout_marginBottom="8dp"
-        android:background="@drawable/bg_tile_slate"
-        android:clickable="true"
-        android:focusable="true"
-        android:gravity="center_vertical"
-        android:orientation="horizontal"
-        android:paddingStart="14dp"
-        android:paddingEnd="14dp">
-
-        <LinearLayout
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:orientation="vertical">
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="แจ้งเตือนสุขภาพแบต 12V &amp; ΔmV"
-                android:textColor="@color/ev_text_primary"
-                android:textSize="13sp"
-                android:textStyle="bold" />
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="เตือนเมื่อ 12V &lt; 12.0V หรือเซลล์ต่างผิดปกติ"
-                android:textColor="@color/ev_text_muted"
-                android:textSize="11sp" />
-        </LinearLayout>
-
-        <TextView
-            android:id="@+id/txtBatteryAlertState"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:fontFamily="monospace"
-            android:text="ON"
-            android:textColor="@color/ev_emerald"
-            android:textSize="12sp"
-            android:textStyle="bold" />
-    </LinearLayout>
-
-    <!-- Row: Charge Dim Screen Saver Toggle -->
+    <!-- Charge Dim Screen Saver Toggle -->
     <LinearLayout
         android:id="@+id/optSettingsChargeDim"
         android:layout_width="match_parent"
-        android:layout_height="56dp"
-        android:layout_marginBottom="8dp"
+        android:layout_height="54dp"
+        android:layout_marginBottom="10dp"
         android:background="@drawable/bg_tile_slate"
         android:clickable="true"
         android:focusable="true"
@@ -528,12 +189,291 @@
             android:textStyle="bold" />
     </LinearLayout>
 
-    <!-- Row: EV Charger Range Safety Toggle -->
+    <!-- ==================== CATEGORY 2: VOICE & AI ==================== -->
+    <TextView
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="4dp"
+        android:layout_marginBottom="6dp"
+        android:fontFamily="monospace"
+        android:letterSpacing="0.12"
+        android:text="เสียง &amp; AI / MCP"
+        android:textColor="@color/ev_amber"
+        android:textSize="11sp"
+        android:textStyle="bold" />
+
+    <!-- API / Model / MCP Hub -->
+    <LinearLayout
+        android:id="@+id/optSettingsApi"
+        android:layout_width="match_parent"
+        android:layout_height="56dp"
+        android:layout_marginBottom="7dp"
+        android:background="@drawable/bg_tile_slate"
+        android:clickable="true"
+        android:focusable="true"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingStart="14dp"
+        android:paddingEnd="14dp">
+
+        <ImageView
+            android:layout_width="20dp"
+            android:layout_height="20dp"
+            android:src="@drawable/ic_mic_lucide"
+            android:tint="@color/ev_amber"
+            android:contentDescription="API and MCP Hub" />
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:layout_marginStart="12dp"
+            android:orientation="vertical">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="API Key / โมเดล / MCP Hub"
+                android:textColor="@color/ev_text_primary"
+                android:textSize="13sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="OpenRouter · Gemini · Endpoint Fallback"
+                android:textColor="@color/ev_text_muted"
+                android:textSize="11sp" />
+        </LinearLayout>
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="›"
+            android:textColor="@color/ev_text_secondary"
+            android:textSize="20sp" />
+    </LinearLayout>
+
+    <!-- Thai TTS Reply Toggle -->
+    <LinearLayout
+        android:id="@+id/optSettingsTtsReply"
+        android:layout_width="match_parent"
+        android:layout_height="54dp"
+        android:layout_marginBottom="7dp"
+        android:background="@drawable/bg_tile_slate"
+        android:clickable="true"
+        android:focusable="true"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingStart="14dp"
+        android:paddingEnd="14dp">
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:orientation="vertical">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="อ่านคำตอบ AI ออกลำโพง (TTS ไทย)"
+                android:textColor="@color/ev_text_primary"
+                android:textSize="13sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="ส่งเสียงสั้นๆ จาก MCP Hub ไม่กินสเปคจอรถ"
+                android:textColor="@color/ev_text_muted"
+                android:textSize="11sp" />
+        </LinearLayout>
+
+        <TextView
+            android:id="@+id/txtTtsReplyState"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:fontFamily="monospace"
+            android:text="ON"
+            android:textColor="@color/ev_emerald"
+            android:textSize="12sp"
+            android:textStyle="bold" />
+    </LinearLayout>
+
+    <!-- Floating Mic Toggle (Opt-in, Default: OFF) -->
+    <LinearLayout
+        android:id="@+id/optSettingsFloatingMic"
+        android:layout_width="match_parent"
+        android:layout_height="56dp"
+        android:layout_marginBottom="10dp"
+        android:background="@drawable/bg_tile_slate"
+        android:clickable="true"
+        android:focusable="true"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingStart="14dp"
+        android:paddingEnd="14dp">
+
+        <ImageView
+            android:layout_width="20dp"
+            android:layout_height="20dp"
+            android:src="@drawable/ic_mic_lucide"
+            android:tint="@color/ev_cyan"
+            android:contentDescription="Floating Mic" />
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:layout_marginStart="12dp"
+            android:orientation="vertical">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="ปุ่มไมค์ลอยทับแอปอื่น"
+                android:textColor="@color/ev_text_primary"
+                android:textSize="13sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="วงกลมจางๆ ลากย้ายได้ • กดค้างเพื่อซ่อน"
+                android:textColor="@color/ev_text_muted"
+                android:textSize="11sp" />
+        </LinearLayout>
+
+        <TextView
+            android:id="@+id/txtFloatingMicState"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:fontFamily="monospace"
+            android:text="OFF"
+            android:textColor="@color/ev_text_secondary"
+            android:textSize="12sp"
+            android:textStyle="bold" />
+    </LinearLayout>
+
+    <!-- ==================== CATEGORY 3: VEHICLE & ENERGY ==================== -->
+    <TextView
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="4dp"
+        android:layout_marginBottom="6dp"
+        android:fontFamily="monospace"
+        android:letterSpacing="0.12"
+        android:text="ข้อมูลรถ &amp; พลังงาน EV"
+        android:textColor="@color/ev_emerald"
+        android:textSize="11sp"
+        android:textStyle="bold" />
+
+    <!-- Electricity Tariff -->
+    <LinearLayout
+        android:id="@+id/optSettingsTariff"
+        android:layout_width="match_parent"
+        android:layout_height="56dp"
+        android:layout_marginBottom="7dp"
+        android:background="@drawable/bg_tile_slate"
+        android:clickable="true"
+        android:focusable="true"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingStart="14dp"
+        android:paddingEnd="14dp">
+
+        <ImageView
+            android:layout_width="20dp"
+            android:layout_height="20dp"
+            android:src="@drawable/ic_efficiency"
+            android:tint="@color/ev_emerald"
+            android:contentDescription="Electricity Tariff" />
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:layout_marginStart="12dp"
+            android:orientation="vertical">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="เรทค่าไฟ / ประสิทธิภาพรถ"
+                android:textColor="@color/ev_text_primary"
+                android:textSize="13sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="ตั้งค่าบาท/kWh และความจุแบต 38.5 kWh"
+                android:textColor="@color/ev_text_muted"
+                android:textSize="11sp" />
+        </LinearLayout>
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="›"
+            android:textColor="@color/ev_text_secondary"
+            android:textSize="20sp" />
+    </LinearLayout>
+
+    <!-- Monthly EV Cost Summary Toggle -->
+    <LinearLayout
+        android:id="@+id/optSettingsMonthlyCost"
+        android:layout_width="match_parent"
+        android:layout_height="54dp"
+        android:layout_marginBottom="7dp"
+        android:background="@drawable/bg_tile_slate"
+        android:clickable="true"
+        android:focusable="true"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingStart="14dp"
+        android:paddingEnd="14dp">
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:orientation="vertical">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="สรุปค่าไฟ &amp; ประหยัดน้ำมันรายเดือน"
+                android:textColor="@color/ev_text_primary"
+                android:textSize="13sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="คำนวณ kWh / บาท/กม. จาก SQLite"
+                android:textColor="@color/ev_text_muted"
+                android:textSize="11sp" />
+        </LinearLayout>
+
+        <TextView
+            android:id="@+id/txtMonthlyCostState"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:fontFamily="monospace"
+            android:text="ON"
+            android:textColor="@color/ev_emerald"
+            android:textSize="12sp"
+            android:textStyle="bold" />
+    </LinearLayout>
+
+    <!-- EV Charger Range Safety Toggle -->
     <LinearLayout
         android:id="@+id/optSettingsRangeCharger"
         android:layout_width="match_parent"
-        android:layout_height="56dp"
-        android:layout_marginBottom="8dp"
+        android:layout_height="54dp"
+        android:layout_marginBottom="7dp"
         android:background="@drawable/bg_tile_slate"
         android:clickable="true"
         android:focusable="true"
@@ -575,11 +515,12 @@
             android:textStyle="bold" />
     </LinearLayout>
 
-    <!-- Row 4: Logs -->
+    <!-- Maintenance & LFP Balance -->
     <LinearLayout
-        android:id="@+id/optSettingsLogs"
+        android:id="@+id/optSettingsMaintenance"
         android:layout_width="match_parent"
-        android:layout_height="60dp"
+        android:layout_height="56dp"
+        android:layout_marginBottom="7dp"
         android:background="@drawable/bg_tile_slate"
         android:clickable="true"
         android:focusable="true"
@@ -589,8 +530,119 @@
         android:paddingEnd="14dp">
 
         <ImageView
-            android:layout_width="22dp"
-            android:layout_height="22dp"
+            android:layout_width="20dp"
+            android:layout_height="20dp"
+            android:src="@drawable/ic_battery"
+            android:tint="@color/ev_emerald"
+            android:contentDescription="Maintenance" />
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:layout_marginStart="12dp"
+            android:orientation="vertical">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="แจ้งเตือนดูแลรถ &amp; LFP Balance"
+                android:textColor="@color/ev_text_primary"
+                android:textSize="13sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="รอบเช็กระยะ · ชาร์จ 100% ปรับสมดุลเซลล์"
+                android:textColor="@color/ev_text_muted"
+                android:textSize="11sp" />
+        </LinearLayout>
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="›"
+            android:textColor="@color/ev_text_secondary"
+            android:textSize="20sp" />
+    </LinearLayout>
+
+    <!-- Battery 12V & Cell Delta Alert Toggle -->
+    <LinearLayout
+        android:id="@+id/optSettingsBatteryAlert"
+        android:layout_width="match_parent"
+        android:layout_height="54dp"
+        android:layout_marginBottom="10dp"
+        android:background="@drawable/bg_tile_slate"
+        android:clickable="true"
+        android:focusable="true"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingStart="14dp"
+        android:paddingEnd="14dp">
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:orientation="vertical">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="แจ้งเตือนสุขภาพแบต 12V &amp; ΔmV"
+                android:textColor="@color/ev_text_primary"
+                android:textSize="13sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="เตือนเมื่อ 12V &lt; 12.0V หรือเซลล์ต่างผิดปกติ"
+                android:textColor="@color/ev_text_muted"
+                android:textSize="11sp" />
+        </LinearLayout>
+
+        <TextView
+            android:id="@+id/txtBatteryAlertState"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:fontFamily="monospace"
+            android:text="ON"
+            android:textColor="@color/ev_emerald"
+            android:textSize="12sp"
+            android:textStyle="bold" />
+    </LinearLayout>
+
+    <!-- ==================== CATEGORY 4: SYSTEM & LOGS ==================== -->
+    <TextView
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="4dp"
+        android:layout_marginBottom="6dp"
+        android:fontFamily="monospace"
+        android:letterSpacing="0.12"
+        android:text="ระบบ &amp; ตรวจสอบ"
+        android:textColor="@color/ev_text_secondary"
+        android:textSize="11sp"
+        android:textStyle="bold" />
+
+    <!-- Logs -->
+    <LinearLayout
+        android:id="@+id/optSettingsLogs"
+        android:layout_width="match_parent"
+        android:layout_height="56dp"
+        android:background="@drawable/bg_tile_slate"
+        android:clickable="true"
+        android:focusable="true"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingStart="14dp"
+        android:paddingEnd="14dp">
+
+        <ImageView
+            android:layout_width="20dp"
+            android:layout_height="20dp"
             android:src="@drawable/ic_logs"
             android:tint="@color/ev_text_secondary"
             android:contentDescription="Logs" />
@@ -599,7 +651,7 @@
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:layout_marginStart="14dp"
+            android:layout_marginStart="12dp"
             android:orientation="vertical">
 
             <TextView
@@ -607,7 +659,7 @@
                 android:layout_height="wrap_content"
                 android:text="ดู Log / Crash"
                 android:textColor="@color/ev_text_primary"
-                android:textSize="14sp"
+                android:textSize="13sp"
                 android:textStyle="bold" />
 
             <TextView
