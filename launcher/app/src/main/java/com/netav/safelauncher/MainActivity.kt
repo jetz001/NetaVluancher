@@ -1279,6 +1279,9 @@ class MainActivity : AppCompatActivity() {
                 return
             }
             txtStatus.text = "กำลังส่งเข้า API..."
+            val reqStartMs = System.currentTimeMillis()
+            val modelLabel = prefs.apiModel.ifBlank { "default" }
+            CrashLogger.ai(this, "→ VOICE sent model=$modelLabel tts=${prefs.ttsReplyEnabled}")
             McpHubClient.sendAudio(
                 baseUrl = prefs.apiBaseUrl,
                 apiKey = prefs.apiKey,
@@ -1286,9 +1289,11 @@ class MainActivity : AppCompatActivity() {
                 audioFile = file,
                 wantTts = prefs.ttsReplyEnabled
             ) { ok, reply, ttsB64 ->
+                val elapsedMs = System.currentTimeMillis() - reqStartMs
+                val preview = reply.replace("\n", " ").take(140)
                 runOnUiThread {
                     dialog.dismiss()
-                    CrashLogger.info(this, "Voice API ok=$ok tts=${!ttsB64.isNullOrBlank()}")
+                    CrashLogger.ai(this, "← VOICE ok=$ok ${elapsedMs}ms tts=${!ttsB64.isNullOrBlank()} | $preview")
                     if (ok && prefs.ttsReplyEnabled && !ttsB64.isNullOrBlank()) {
                         com.netav.safelauncher.util.TtsPlayerHelper.playBase64Mp3(this, ttsB64)
                     }
@@ -1381,6 +1386,9 @@ class MainActivity : AppCompatActivity() {
             return
         }
         Toast.makeText(this, "กำลังส่งไป MCP Hub: \"$prompt\"", Toast.LENGTH_SHORT).show()
+        val reqStartMs = System.currentTimeMillis()
+        val modelLabel = prefs.apiModel.ifBlank { "default" }
+        CrashLogger.ai(this, "→ MCP query model=$modelLabel tts=${prefs.ttsReplyEnabled} | ${prompt.take(100)}")
         McpHubClient.sendQuery(
             baseUrl = prefs.apiBaseUrl,
             apiKey = prefs.apiKey,
@@ -1388,8 +1396,10 @@ class MainActivity : AppCompatActivity() {
             prompt = prompt,
             wantTts = prefs.ttsReplyEnabled
         ) { ok, reply, ttsB64 ->
+            val elapsedMs = System.currentTimeMillis() - reqStartMs
+            val preview = reply.replace("\n", " ").take(140)
             runOnUiThread {
-                CrashLogger.info(this, "MCP Hub ok=$ok tts=${!ttsB64.isNullOrBlank()}")
+                CrashLogger.ai(this, "← MCP ok=$ok ${elapsedMs}ms tts=${!ttsB64.isNullOrBlank()} | $preview")
                 if (ok && prefs.ttsReplyEnabled && !ttsB64.isNullOrBlank()) {
                     com.netav.safelauncher.util.TtsPlayerHelper.playBase64Mp3(this, ttsB64)
                 }

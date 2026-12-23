@@ -38,18 +38,43 @@ object CrashLogger {
         append(context.applicationContext, "INFO", message)
     }
 
-    fun warn(context: Context, message: String, error: Throwable? = null) {
-        val extra = error?.let { " | ${it.javaClass.simpleName}: ${it.message}" } ?: ""
-        append(context.applicationContext, "WARN", "$message$extra")
+    /** Log AI/MCP conversation events (auto-masks keys/tokens, keeps short preview). */
+    fun ai(context: Context, message: String) {
+        append(context.applicationContext, "AI/MCP", sanitizeSecrets(message))
     }
 
-    fun readLogs(context: Context): String {
+    fun warn(context: Context, message: String, error: Throwable? = null) {
+        val extra = error?.let { " | ${it.javaClass.simpleName}: ${it.message}" } ?: ""
+        append(context.applicationContext, "WARN", sanitizeSecrets("$message$extra"))
+    }
+
+    fun readLogs(context: Context, filter: String = "ALL", maxLines: Int = 200): String {
         return try {
             val file = logFile(context.applicationContext)
-            if (!file.exists()) "ยังไม่มีบันทึก log" else file.readText()
+            if (!file.exists()) return "ยังไม่มีบันทึก log"
+            val lines = file.readLines()
+            val filtered = when (filter) {
+                "AI/MCP" -> lines.filter { it.contains("[AI/MCP]") || it.contains("MCP Hub") || it.contains("Voice API") }
+                "ERR" -> lines.filter { it.contains("[WARN]") || it.contains("[FATAL]") || it.contains("fail", ignoreCase = true) || it.contains("error", ignoreCase = true) }
+                else -> lines
+            }
+            if (filtered.isEmpty()) {
+                "ไม่พบรายการ log ในหมวด $filter"
+            } else {
+                val tail = filtered.takeLast(maxLines).asReversed()
+                "แสดง ${tail.size}/${filtered.size} บรรทัด (ใหม่สุดอยู่บน · ${(file.length() / 1024)} KB)\n────────────────\n" +
+                    tail.joinToString("\n")
+            }
         } catch (e: Exception) {
             "อ่าน log ไม่ได้: ${e.message}"
         }
+    }
+
+    private fun sanitizeSecrets(input: String): String {
+        return input
+            .replace(Regex("Bearer\\s+[A-Za-z0-9._\\-]+"), "Bearer ***")
+            .replace(Regex("sk-[A-Za-z0-9._\\-]{8,}"), "sk-***")
+            .replace(Regex("AIza[A-Za-z0-9._\\-]{10,}"), "AIza***")
     }
 
     fun clear(context: Context) {

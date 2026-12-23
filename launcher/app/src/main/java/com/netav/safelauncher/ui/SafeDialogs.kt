@@ -601,21 +601,55 @@ object SafeDialogs {
     fun showLogsDialog(context: Context, prefs: SafeLauncherPrefs? = null) {
         val view = LayoutInflater.from(context).inflate(R.layout.dialog_logs, null)
         val txt = view.findViewById<TextView>(R.id.txtLogsContent)
-        txt.text = CrashLogger.readLogs(context)
+        var currentFilter = "ALL"
+
+        fun render() {
+            txt.text = CrashLogger.readLogs(context, currentFilter)
+        }
+        render()
+
+        val filterRow = android.widget.LinearLayout(context).apply {
+            orientation = android.widget.LinearLayout.HORIZONTAL
+            val pad = (8 * context.resources.displayMetrics.density).toInt()
+            setPadding(pad, pad, pad, 0)
+        }
+        fun addFilterBtn(label: String, key: String) {
+            val btn = TextView(context).apply {
+                text = label
+                textSize = 12f
+                setPadding(24, 14, 24, 14)
+                setTextColor(0xFFE6EDF3.toInt())
+                setOnClickListener {
+                    currentFilter = key
+                    render()
+                }
+            }
+            filterRow.addView(btn)
+        }
+        addFilterBtn("ทั้งหมด", "ALL")
+        addFilterBtn("AI / MCP", "AI/MCP")
+        addFilterBtn("เตือน/พัง", "ERR")
+
+        val wrapper = android.widget.LinearLayout(context).apply {
+            orientation = android.widget.LinearLayout.VERTICAL
+            addView(filterRow)
+            addView(view)
+        }
 
         val builder = AlertDialog.Builder(context, android.R.style.Theme_DeviceDefault_Dialog_Alert)
-            .setTitle("บันทึกการทำงาน / Crash Log")
-            .setView(view)
+            .setTitle("บันทึกการทำงาน · AI/MCP · Crash Log")
+            .setView(wrapper)
             .setNeutralButton("ล้าง Log") { _, _ ->
                 CrashLogger.clear(context)
                 Toast.makeText(context, "ล้าง Log แล้ว", Toast.LENGTH_SHORT).show()
             }
-            .setPositiveButton("ปิด", null)
-        if (prefs != null) {
-            builder.setNegativeButton("ตั้งค่า API Key") { _, _ ->
-                showApiKeyDialog(context, prefs)
+            .setNegativeButton("คัดลอก") { _, _ ->
+                val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? android.content.ClipboardManager
+                val clip = android.content.ClipData.newPlainText("NetaV Logs", CrashLogger.readLogs(context, currentFilter))
+                cm?.setPrimaryClip(clip)
+                Toast.makeText(context, "คัดลอก Log ($currentFilter) แล้ว", Toast.LENGTH_SHORT).show()
             }
-        }
+            .setPositiveButton("ปิด", null)
         builder.show()
     }
 
