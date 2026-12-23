@@ -188,6 +188,33 @@ class NetaVMcpHarnessTest(unittest.TestCase):
         blocked = srv.open_car_app("ecu_flasher")
         self.assertEqual(blocked["status"], "error")
 
+    def test_weather_routing_and_tts_synthesis(self):
+        with patch.object(
+            srv,
+            "check_gps_status",
+            return_value={"status": "ok", "verdict": "ready", "last_gps_lat_lon": [13.7563, 100.5018]},
+        ), patch.object(
+            srv,
+            "get_weather_forecast",
+            return_value={
+                "status": "ok",
+                "badge": "31°C ☀️",
+                "summary_th": "แดดออก",
+                "rain_prob_3h_pct": 10,
+            },
+        ):
+            tool_name, reply, _ = hub.route_prompt("ฝนจะตกไหม")
+            self.assertEqual(tool_name, "get_weather_forecast")
+            self.assertIn("31°C", reply)
+            self.assertIn("10%", reply)
+
+        cleaned = hub._clean_text_for_tts("เช็ค **GPS** https://example.com   พร้อมใช้")
+        self.assertEqual(cleaned, "เช็ค GPS พร้อมใช้")
+
+        audio, source = hub.synthesize_tts_mp3("อากาศแจ่มใสครับ", fetch_fn=lambda url: b"ID3fake_mp3")
+        self.assertEqual(audio, b"ID3fake_mp3")
+        self.assertEqual(source, "hub_tts_google_translate")
+
 
 if __name__ == "__main__":
     unittest.main()

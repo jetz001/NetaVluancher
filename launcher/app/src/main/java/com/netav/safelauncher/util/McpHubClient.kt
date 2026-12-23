@@ -21,14 +21,15 @@ object McpHubClient {
         apiKey: String,
         model: String,
         prompt: String,
-        onResult: (ok: Boolean, message: String) -> Unit
+        wantTts: Boolean = true,
+        onResult: (ok: Boolean, message: String, ttsBase64: String?) -> Unit
     ) {
         val urls = baseUrl.split(",", ";", "\n")
             .map { it.trim() }
             .filter { it.startsWith("http") }
             .distinct()
         if (urls.isEmpty()) {
-            onResult(false, "ยังไม่ได้ตั้งค่า Endpoint URL (LOG → ตั้งค่า API Key)")
+            onResult(false, "ยังไม่ได้ตั้งค่า Endpoint URL (LOG → ตั้งค่า API Key)", null)
             return
         }
         executor.execute {
@@ -50,6 +51,7 @@ object McpHubClient {
                     val body = JSONObject().apply {
                         put("prompt", prompt)
                         if (model.isNotBlank()) put("model", model)
+                        put("want_tts", wantTts)
                         put("source", "netav-launcher")
                         put("mode", "read_only")
                     }
@@ -61,15 +63,17 @@ object McpHubClient {
                     val stream = if (code in 200..299) conn.inputStream else conn.errorStream
                     val raw = stream?.let { BufferedReader(InputStreamReader(it, Charsets.UTF_8)).readText() }.orEmpty()
                     if (code in 200..299) {
+                        var ttsB64: String? = null
                         val reply = try {
                             val obj = JSONObject(raw)
                             val provider = obj.optString("provider", "")
                             val text = obj.optString("reply", obj.optString("message", raw))
+                            ttsB64 = obj.optString("tts_base64", "").ifBlank { null }
                             if (provider.isNotBlank() && index > 0) "[$provider · fallback #${index + 1}]\n$text" else text
                         } catch (_: Exception) {
                             raw
                         }
-                        onResult(true, reply.take(500).ifBlank { "สำเร็จ (HTTP $code)" })
+                        onResult(true, reply.take(500).ifBlank { "สำเร็จ (HTTP $code)" }, ttsB64)
                         return@execute
                     } else {
                         errors.add("$cleanUrl → HTTP $code")
@@ -80,7 +84,7 @@ object McpHubClient {
                     conn?.disconnect()
                 }
             }
-            onResult(false, "เชื่อมต่อ MCP Hub ไม่ได้ทุกปลายทาง:\n${errors.joinToString("\n").take(300)}")
+            onResult(false, "เชื่อมต่อ MCP Hub ไม่ได้ทุกปลายทาง:\n${errors.joinToString("\n").take(300)}", null)
         }
     }
 
@@ -89,21 +93,22 @@ object McpHubClient {
         apiKey: String,
         model: String,
         audioFile: java.io.File,
-        onResult: (ok: Boolean, message: String) -> Unit
+        wantTts: Boolean = true,
+        onResult: (ok: Boolean, message: String, ttsBase64: String?) -> Unit
     ) {
         val urls = baseUrl.split(",", ";", "\n")
             .map { it.trim().trimEnd('/') }
             .filter { it.startsWith("http") }
             .distinct()
         if (urls.isEmpty()) {
-            onResult(false, "ยังไม่ได้ตั้งค่า Endpoint URL (กด SETTING → API Key / โมเดล / MCP Hub)")
+            onResult(false, "ยังไม่ได้ตั้งค่า Endpoint URL (กด SETTING → API Key / โมเดล / MCP Hub)", null)
             return
         }
         executor.execute {
             val b64 = try {
                 android.util.Base64.encodeToString(audioFile.readBytes(), android.util.Base64.NO_WRAP)
             } catch (e: Exception) {
-                onResult(false, "อ่านไฟล์เสียงไม่ได้: ${e.message}")
+                onResult(false, "อ่านไฟล์เสียงไม่ได้: ${e.message}", null)
                 return@execute
             } finally {
                 audioFile.delete()
@@ -127,6 +132,7 @@ object McpHubClient {
                         put("audio_base64", b64)
                         put("mime_type", "audio/mp4")
                         put("language", "th")
+                        put("want_tts", wantTts)
                         if (model.isNotBlank()) put("model", model)
                         put("source", "netav-launcher")
                         put("mode", "read_only")
@@ -139,15 +145,17 @@ object McpHubClient {
                     val stream = if (code in 200..299) conn.inputStream else conn.errorStream
                     val raw = stream?.let { BufferedReader(InputStreamReader(it, Charsets.UTF_8)).readText() }.orEmpty()
                     if (code in 200..299) {
+                        var ttsB64: String? = null
                         val reply = try {
                             val obj = JSONObject(raw)
                             val provider = obj.optString("provider", "")
                             val text = obj.optString("reply", obj.optString("message", raw))
+                            ttsB64 = obj.optString("tts_base64", "").ifBlank { null }
                             if (provider.isNotBlank() && index > 0) "[$provider · fallback #${index + 1}]\n$text" else text
                         } catch (_: Exception) {
                             raw
                         }
-                        onResult(true, reply.take(500).ifBlank { "สำเร็จ (HTTP $code)" })
+                        onResult(true, reply.take(500).ifBlank { "สำเร็จ (HTTP $code)" }, ttsB64)
                         return@execute
                     } else {
                         errors.add("$targetUrl → HTTP $code")
@@ -158,7 +166,7 @@ object McpHubClient {
                     conn?.disconnect()
                 }
             }
-            onResult(false, "ส่งเสียงเข้า API/MCP Hub ไม่ได้:\n${errors.joinToString("\n").take(300)}")
+            onResult(false, "ส่งเสียงเข้า API/MCP Hub ไม่ได้:\n${errors.joinToString("\n").take(300)}", null)
         }
     }
 }

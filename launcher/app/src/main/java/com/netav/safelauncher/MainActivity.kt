@@ -82,6 +82,8 @@ class MainActivity : AppCompatActivity() {
 
     private var allApps: List<AppInfo> = emptyList()
     private var lastGpsSnapshot: GpsSnapshot = GpsSnapshot()
+    private var lastPlaceText: String = ""
+    private var lastWeatherBadge: String = ""
     private var isSportMode: Boolean = false
     private var lastModeSwitchMs: Long = 0L
     private val uiHandler = android.os.Handler(android.os.Looper.getMainLooper())
@@ -136,9 +138,12 @@ class MainActivity : AppCompatActivity() {
             }
             if (loc != null) {
                 ReverseGeocoder.lookupPlaceThai(loc.latitude, loc.longitude) { place ->
-                    runOnUiThread {
-                        txtLiveLocation.text = "⌖ $place"
-                    }
+                    lastPlaceText = place
+                    runOnUiThread { renderLiveLocationLine() }
+                }
+                com.netav.safelauncher.util.WeatherHelper.fetchWeatherBadge(loc.latitude, loc.longitude) { badge ->
+                    lastWeatherBadge = badge
+                    runOnUiThread { renderLiveLocationLine() }
                 }
             }
             runOnUiThread {
@@ -1030,6 +1035,12 @@ class MainActivity : AppCompatActivity() {
         refreshTripUi()
     }
 
+    private fun renderLiveLocationLine() {
+        if (lastPlaceText.isBlank()) return
+        val wx = if (lastWeatherBadge.isNotBlank()) " · $lastWeatherBadge" else ""
+        txtLiveLocation.text = "⌖ $lastPlaceText$wx"
+    }
+
     private fun refreshMediaTitle() {
         val info = com.netav.safelauncher.service.MediaSessionListenerService.queryCurrentMedia(this)
         if (info == null) {
@@ -1170,15 +1181,20 @@ class MainActivity : AppCompatActivity() {
                 baseUrl = prefs.apiBaseUrl,
                 apiKey = prefs.apiKey,
                 model = prefs.apiModel,
-                audioFile = file
-            ) { ok, reply ->
+                audioFile = file,
+                wantTts = true
+            ) { ok, reply, ttsB64 ->
                 runOnUiThread {
                     dialog.dismiss()
-                    CrashLogger.info(this, "Voice API ok=$ok")
+                    CrashLogger.info(this, "Voice API ok=$ok tts=${!ttsB64.isNullOrBlank()}")
+                    if (ok && !ttsB64.isNullOrBlank()) {
+                        com.netav.safelauncher.util.TtsPlayerHelper.playBase64Mp3(this, ttsB64)
+                    }
                     android.app.AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
                         .setTitle(if (ok) "คำตอบจาก AI / MCP" else "Voice API")
                         .setMessage(reply)
                         .setPositiveButton("ปิด", null)
+                        .setOnDismissListener { com.netav.safelauncher.util.TtsPlayerHelper.stop() }
                         .show()
                 }
             }
@@ -1257,14 +1273,19 @@ class MainActivity : AppCompatActivity() {
             baseUrl = prefs.apiBaseUrl,
             apiKey = prefs.apiKey,
             model = prefs.apiModel,
-            prompt = prompt
-        ) { ok, reply ->
+            prompt = prompt,
+            wantTts = true
+        ) { ok, reply, ttsB64 ->
             runOnUiThread {
-                CrashLogger.info(this, "MCP Hub ok=$ok")
+                CrashLogger.info(this, "MCP Hub ok=$ok tts=${!ttsB64.isNullOrBlank()}")
+                if (ok && !ttsB64.isNullOrBlank()) {
+                    com.netav.safelauncher.util.TtsPlayerHelper.playBase64Mp3(this, ttsB64)
+                }
                 android.app.AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
                     .setTitle(if (ok) "คำตอบจาก MCP Hub" else "MCP Hub")
                     .setMessage(reply)
                     .setPositiveButton("ปิด", null)
+                    .setOnDismissListener { com.netav.safelauncher.util.TtsPlayerHelper.stop() }
                     .show()
             }
         }
@@ -1320,6 +1341,11 @@ class MainActivity : AppCompatActivity() {
                 }
             }
         }
+    }
+
+    override fun onDestroy() {
+        com.netav.safelauncher.util.TtsPlayerHelper.stop()
+        super.onDestroy()
     }
 
     companion object {

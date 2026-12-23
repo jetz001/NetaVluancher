@@ -411,6 +411,63 @@ def set_floating_mic_overlay(allow: bool = True, device: str | None = None) -> d
     }
 
 
+def _wmo_weather_icon_th(code: int) -> tuple[str, str]:
+    if code == 0:
+        return ("☀️", "แดดออก")
+    if code in (1, 2, 3):
+        return ("⛅", "มีเมฆบางส่วน")
+    if code in (45, 48):
+        return ("🌫️", "มีหมอก")
+    if code in (51, 53, 55, 61, 63, 65, 80, 81, 82):
+        return ("🌧️", "มีฝน")
+    if code in (95, 96, 99):
+        return ("⛈️", "พายุฝนฟ้าคะนอง")
+    return ("🌤️", "อากาศปกติ")
+
+
+def get_weather_forecast(lat: float, lon: float) -> dict[str, Any]:
+    """Fetch current weather and next 3h rain probability via free Open-Meteo (no API key)."""
+    if not (-90.0 <= lat <= 90.0 and -180.0 <= lon <= 180.0):
+        return {"status": "error", "error": "Invalid lat/lon range."}
+    import urllib.parse
+    import urllib.request
+
+    params = urllib.parse.urlencode(
+        {
+            "latitude": f"{lat:.5f}",
+            "longitude": f"{lon:.5f}",
+            "current": "temperature_2m,precipitation,weather_code",
+            "hourly": "precipitation_probability",
+            "forecast_hours": "3",
+            "timezone": "auto",
+        }
+    )
+    url = f"https://api.open-meteo.com/v1/forecast?{params}"
+    try:
+        with urllib.request.urlopen(url, timeout=8) as resp:
+            data = json.loads(resp.read().decode("utf-8"))
+        cur = data.get("current") or {}
+        temp_c = cur.get("temperature_2m")
+        wcode = int(cur.get("weather_code", 0) or 0)
+        icon, desc = _wmo_weather_icon_th(wcode)
+        probs = (data.get("hourly") or {}).get("precipitation_probability") or []
+        max_rain_prob = max((int(p) for p in probs if p is not None), default=0)
+        return {
+            "status": "ok",
+            "provider": "open_meteo_free",
+            "lat": lat,
+            "lon": lon,
+            "temperature_c": temp_c,
+            "weather_code": wcode,
+            "icon": icon,
+            "summary_th": desc,
+            "rain_prob_3h_pct": max_rain_prob,
+            "badge": f"{round(temp_c)}°C {icon}" if temp_c is not None else icon,
+        }
+    except Exception as exc:
+        return {"status": "error", "error": str(exc)}
+
+
 def run_full_vehicle_check(device: str | None = None) -> dict[str, Any]:
     return {
         "connected_devices": connected_devices(),
@@ -541,6 +598,18 @@ TOOLS = [
         },
     },
     {
+        "name": "get_weather_forecast",
+        "description": "Get live temperature and next 3-hour rain probability via free Open-Meteo API (no API key needed).",
+        "inputSchema": {
+            "type": "object",
+            "required": ["lat", "lon"],
+            "properties": {
+                "lat": {"type": "number"},
+                "lon": {"type": "number"},
+            },
+        },
+    },
+    {
         "name": "run_full_vehicle_check",
         "description": "Run all read-only ADB diagnostic checks (display, GPS, apps, launcher health) at once.",
         "inputSchema": {
@@ -560,6 +629,7 @@ DISPATCH = {
     "media_control": media_control,
     "open_car_app": open_car_app,
     "reverse_geocode_location": reverse_geocode_location,
+    "get_weather_forecast": get_weather_forecast,
     "check_floating_mic_status": check_floating_mic_status,
     "set_floating_mic_overlay": set_floating_mic_overlay,
     "run_full_vehicle_check": run_full_vehicle_check,

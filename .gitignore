@@ -25,3 +25,7 @@ Thumbs.db
 # Python cache
 __pycache__/
 *.pyc
+
+# Local Hub backups (from POST /backup)
+backups/
+
