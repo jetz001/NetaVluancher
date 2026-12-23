@@ -132,6 +132,7 @@ class MainActivity : AppCompatActivity() {
         refreshBatterySummary()
         refreshHeroEfficiency()
         refreshNetworkStatus()
+        handleIncomingSharedPin(intent)
     }
 
     override fun onStart() {
@@ -236,7 +237,65 @@ class MainActivity : AppCompatActivity() {
         if (intent?.getBooleanExtra(com.netav.safelauncher.service.FloatingMicService.EXTRA_TRIGGER_VOICE, false) == true) {
             intent.removeExtra(com.netav.safelauncher.service.FloatingMicService.EXTRA_TRIGGER_VOICE)
             startVoiceInput()
+        } else {
+            handleIncomingSharedPin(intent)
         }
+    }
+
+    private fun handleIncomingSharedPin(intent: Intent?) {
+        if (intent?.action != Intent.ACTION_SEND) return
+        val shared = intent.getStringExtra(Intent.EXTRA_TEXT) ?: return
+        intent.action = null
+        val pin = com.netav.safelauncher.util.PinParser.parseSharedText(shared)
+        if (pin == null) {
+            Toast.makeText(this, "ไม่พบพิกัดในข้อความที่แชร์มา", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val d = resources.displayMetrics.density
+        val pad = (18 * d).toInt()
+        val box = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(pad, pad, pad, pad)
+        }
+        val edtName = android.widget.EditText(this).apply {
+            setText(pin.name)
+            hint = "ชื่อหมุด (เช่น บ้าน / คอนโด / ที่ทำงาน)"
+            isSingleLine = true
+        }
+        val chkHome = android.widget.CheckBox(this).apply {
+            text = "ตั้งเป็น \"บ้าน\" (เรียกด้วยคำสั่ง \"กลับบ้าน\")"
+            isChecked = true
+        }
+        val txtCoords = TextView(this).apply {
+            text = String.format(Locale.US, "พิกัด: %.6f, %.6f", pin.latitude, pin.longitude)
+            textSize = 12f
+        }
+        box.addView(txtCoords)
+        box.addView(edtName)
+        box.addView(chkHome)
+
+        android.app.AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+            .setTitle("บันทึกหมุดจากแผนที่ (เก็บในเครื่องเท่านั้น)")
+            .setView(box)
+            .setNegativeButton("ยกเลิก", null)
+            .setPositiveButton("บันทึกหมุด") { _, _ ->
+                val name = edtName.text.toString().trim().ifEmpty { pin.name }
+                prefs.upsertSavedPin(
+                    SafeLauncherPrefs.SavedPin(
+                        name = name,
+                        latitude = pin.latitude,
+                        longitude = pin.longitude,
+                        isHome = chkHome.isChecked
+                    )
+                )
+                CrashLogger.info(this, "Saved pin: $name (home=${chkHome.isChecked})")
+                Toast.makeText(
+                    this,
+                    "บันทึกหมุด \"$name\" แล้ว${if (chkHome.isChecked) " • พูด \"กลับบ้าน\" ได้เลย!" else ""}",
+                    Toast.LENGTH_LONG
+                ).show()
+            }
+            .show()
     }
 
     override fun onResume() {
@@ -1718,24 +1777,64 @@ class MainActivity : AppCompatActivity() {
 
     private fun launchMapsDestination(destination: String) {
         val mapsPkg = repo.detectMapsPackage(prefs.boundMapsPackage, allApps)
-        val encoded = android.net.Uri.encode(destination)
-        val geoIntent = Intent(Intent.ACTION_VIEW, android.net.Uri.parse("geo:0,0?q=$encoded")).apply {
-            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            if (mapsPkg != null) setPackage(mapsPkg)
-        }
-        try {
-            startActivity(geoIntent)
-            CrashLogger.info(this, "Nav intent launched: $destination ($mapsPkg)")
-        } catch (_: Exception) {
-            try {
-                // Fallback without explicit package restriction
-                startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("geo:0,0?q=$encoded")).apply {
-                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                })
-            } catch (_: Exception) {
-                repo.safeLaunchPackage(this, mapsPkg, "ไม่พบแอปแผนที่สำหรับนำทาง")
+        val savedPin = prefs.findSavedPin(destination)
+        val curLoc = lastGpsSnapshot.lastLocation
+        val uriCandidates = buildList {
+            if (savedPin != null) {
+                val labelEnc = android.net.Uri.encode(savedPin.name)
+                if (mapsPkg?.contains("organicmaps", ignoreCase = true) == true) {
+                    if (curLoc != null) {
+                        add(
+                            String.format(
+                                Locale.US,
+                                "om://route?sll=%.6f,%.6f&dll=%.6f,%.6f&daddr=%s&type=vehicle",
+                                curLoc.latitude,
+                                curLoc.longitude,
+                                savedPin.latitude,
+                                savedPin.longitude,
+                                labelEnc
+                            )
+                        )
+                    } else {
+                        add(
+                            String.format(
+                                Locale.US,
+                                "om://route?dll=%.6f,%.6f&daddr=%s&type=vehicle",
+                                savedPin.latitude,
+                                savedPin.longitude,
+                                labelEnc
+                            )
+                        )
+                    }
+                }
+                add(
+                    String.format(
+                        Locale.US,
+                        "geo:%.6f,%.6f?q=%.6f,%.6f(%s)",
+                        savedPin.latitude,
+                        savedPin.longitude,
+                        savedPin.latitude,
+                        savedPin.longitude,
+                        labelEnc
+                    )
+                )
+            } else {
+                add("geo:0,0?q=${android.net.Uri.encode(destination)}")
             }
         }
+        for (uriStr in uriCandidates) {
+            try {
+                val intent = Intent(Intent.ACTION_VIEW, android.net.Uri.parse(uriStr)).apply {
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    if (mapsPkg != null) setPackage(mapsPkg)
+                }
+                startActivity(intent)
+                CrashLogger.info(this, "Nav intent launched: ${savedPin?.name ?: destination} -> ${uriStr.substringBefore('?')}")
+                return
+            } catch (_: Exception) {
+            }
+        }
+        repo.safeLaunchPackage(this, mapsPkg, "ไม่พบแอปแผนที่สำหรับนำทาง")
     }
 
     private fun handleVoiceCommand(spoken: String) {

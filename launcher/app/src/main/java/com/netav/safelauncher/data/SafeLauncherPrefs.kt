@@ -316,6 +316,66 @@ class SafeLauncherPrefs(context: Context) {
     fun getMaintenanceLastDone(itemId: String): Long =
         prefs.getLong("maint_done_$itemId", 0L)
 
+    fun getSavedPins(): List<SavedPin> {
+        val raw = prefs.getString(KEY_SAVED_PINS, "[]") ?: "[]"
+        return try {
+            val arr = JSONArray(raw)
+            buildList {
+                for (i in 0 until arr.length()) {
+                    val o = arr.getJSONObject(i)
+                    add(
+                        SavedPin(
+                            name = o.optString("name", "หมุด"),
+                            latitude = o.optDouble("lat", 0.0),
+                            longitude = o.optDouble("lon", 0.0),
+                            isHome = o.optBoolean("isHome", false)
+                        )
+                    )
+                }
+            }
+        } catch (_: Exception) {
+            emptyList()
+        }
+    }
+
+    fun upsertSavedPin(pin: SavedPin) {
+        val existing = getSavedPins().filterNot {
+            it.name.equals(pin.name, ignoreCase = true) || (pin.isHome && it.isHome)
+        }
+        val updated = (listOf(pin) + existing).take(30)
+        val arr = JSONArray()
+        updated.forEach { p ->
+            arr.put(
+                JSONObject().apply {
+                    put("name", p.name)
+                    put("lat", p.latitude)
+                    put("lon", p.longitude)
+                    put("isHome", p.isHome)
+                }
+            )
+        }
+        prefs.edit().putString(KEY_SAVED_PINS, arr.toString()).apply()
+    }
+
+    fun findSavedPin(query: String): SavedPin? {
+        val q = query.trim().lowercase()
+        val pins = getSavedPins()
+        if (q.contains("กลับบ้าน") || q.contains("บ้าน")) {
+            pins.firstOrNull { it.isHome }?.let { return it }
+        }
+        return pins.firstOrNull { p ->
+            val name = p.name.lowercase()
+            name.isNotBlank() && (q.contains(name) || name.contains(q))
+        }
+    }
+
+    data class SavedPin(
+        val name: String,
+        val latitude: Double,
+        val longitude: Double,
+        val isHome: Boolean = false
+    )
+
     fun markMaintenanceDoneNow(itemId: String) {
         prefs.edit().putLong("maint_done_$itemId", System.currentTimeMillis()).apply()
     }
@@ -427,6 +487,7 @@ class SafeLauncherPrefs(context: Context) {
         private const val KEY_LINE_READER_ENABLED = "line_reader_enabled"
         private const val KEY_AUTO_TRIP_ENABLED = "auto_trip_enabled"
         private const val KEY_MAINT_LOGS = "maint_expense_logs_json"
+        private const val KEY_SAVED_PINS = "saved_pins_json"
 
         fun clampDimPercent(percent: Int): Int = percent.coerceIn(0, MAX_EXTRA_DIM_PERCENT)
 
