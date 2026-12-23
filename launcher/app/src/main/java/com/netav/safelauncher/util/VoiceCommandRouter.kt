@@ -15,6 +15,7 @@ enum class VoiceAction {
     OPEN_BROWSER,
     OPEN_MAINTENANCE,
     OPEN_CHARGER,
+    OPEN_LINE,
     MEDIA_PLAY_PAUSE,
     MEDIA_NEXT,
     MEDIA_PREV,
@@ -32,6 +33,7 @@ object VoiceCommandRouter {
             listOf("เบราว์เซอร์", "เบราเซอร์", "เบรฟ", "brave", "กีวี", "kiwi", "เว็บ", "chrome", "browser").any { t.contains(it) } -> VoiceAction.OPEN_BROWSER
             listOf("ดูแลรถ", "เช็คระยะ", "สลับยาง", "กรองแอร์", "maintenance").any { t.contains(it) } -> VoiceAction.OPEN_MAINTENANCE
             listOf("ตู้ชาร์จ", "สถานีชาร์จ", "หาตู้", "จุดชาร์จ", "pugev", "plugshare", "charger").any { t.contains(it) } -> VoiceAction.OPEN_CHARGER
+            listOf("เปิดไลน์", "ไลน์", "line").any { t.contains(it) } -> VoiceAction.OPEN_LINE
             listOf("แบต", "เซลล์", "bcu", "soh", "battery").any { t.contains(it) } -> VoiceAction.OPEN_BATTERY
             listOf("ค่าไฟ", "สิ้นเปลือง", "กิโลวัตต์", "kwh", "efficiency").any { t.contains(it) } -> VoiceAction.OPEN_EFFICIENCY
             listOf("จีพีเอส", "gps", "พิกัด", "ดาวเทียม").any { t.contains(it) } -> VoiceAction.OPEN_GPS_CHECK

@@ -1202,6 +1202,10 @@ class MainActivity : AppCompatActivity() {
                     repo.safeOpenUrl(this, "https://pugev.com")
                 }
             }
+            VoiceAction.OPEN_LINE -> {
+                val pkg = repo.detectLinePackage(allApps)
+                repo.safeLaunchPackage(this, pkg, "ยังไม่พบแอป LINE ในเครื่อง")
+            }
             VoiceAction.MEDIA_PLAY_PAUSE -> MediaControlHelper.sendPlayPause(this)
             VoiceAction.MEDIA_NEXT -> MediaControlHelper.sendNext(this)
             VoiceAction.MEDIA_PREV -> MediaControlHelper.sendPrevious(this)

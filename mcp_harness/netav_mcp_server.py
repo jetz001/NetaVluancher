@@ -289,6 +289,7 @@ SAFE_APP_TARGETS = {
     "youtube": ["vbox.com.google.android.youtube", "com.google.android.youtube"],
     "hur": ["gb.xxy.hr"],
     "android_auto": ["gb.xxy.hr", "de.knieriem.openheadunit"],
+    "line": ["jp.naver.line.android", "com.linecorp.linelite"],
     "settings": ["com.android.settings"],
 }
 

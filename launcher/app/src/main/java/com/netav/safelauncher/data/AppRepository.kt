@@ -104,6 +104,9 @@ class AppRepository(private val context: Context) {
     fun detectChargerPackage(allApps: List<AppInfo>): String? =
         findFirstInstalled(CHARGER_CANDIDATES, allApps)
 
+    fun detectLinePackage(allApps: List<AppInfo>): String? =
+        findFirstInstalled(LINE_CANDIDATES, allApps)
+
     fun detectBrowserPackage(allApps: List<AppInfo>): String? =
         findFirstInstalled(BROWSER_CANDIDATES, allApps)
 
@@ -302,6 +305,11 @@ class AppRepository(private val context: Context) {
             "com.kiwibrowser.browser",
             "org.mozilla.firefox",
             "com.android.chrome"
+        )
+
+        val LINE_CANDIDATES = listOf(
+            "jp.naver.line.android",
+            "com.linecorp.linelite"
         )
     }
 }
