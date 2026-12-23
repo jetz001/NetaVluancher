@@ -213,8 +213,10 @@ class AppRepository(private val context: Context) {
         private const val ICON_SIZE_PX = 96
 
         val MAPS_CANDIDATES = listOf(
-            "com.google.android.apps.maps",
             "com.waze",
+            "app.organicmaps",
+            "com.google.android.apps.maps",
+            "com.huawei.maps.app",
             "net.osmand.plus",
             "net.osmand",
             "com.sygic.aura"

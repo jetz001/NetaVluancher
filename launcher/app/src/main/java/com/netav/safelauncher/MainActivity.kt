@@ -38,6 +38,7 @@ import java.util.Locale
 class MainActivity : AppCompatActivity() {
 
     private lateinit var prefs: SafeLauncherPrefs
+    private lateinit var dbHelper: com.netav.safelauncher.data.NetaVDatabaseHelper
     private lateinit var repo: AppRepository
     private lateinit var gpsHelper: GpsSpeedHelper
     private lateinit var voiceRecorder: VoiceRecorderHelper
@@ -104,6 +105,8 @@ class MainActivity : AppCompatActivity() {
         setContentView(R.layout.activity_main)
 
         prefs = SafeLauncherPrefs(this)
+        dbHelper = com.netav.safelauncher.data.NetaVDatabaseHelper(this)
+        dbHelper.migrateFromPrefsIfEmpty(prefs)
         repo = AppRepository(this)
         gpsHelper = GpsSpeedHelper(this)
         voiceRecorder = VoiceRecorderHelper(this)
