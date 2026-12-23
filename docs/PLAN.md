@@ -14,9 +14,9 @@ flowchart LR
     P0["Phase 0: Done\nADB Diag Script"] --> P1["Phase 1: Done\nZen Glass / X-Ray UI\nExtra-Dim / Safety"]
     P1 --> P2["Phase 2: Done\nSQLite 4 ตาราง + Auto-Trip\nELM327 RO + MCP 10 tools + CI"]
     P2 --> G["Testing Gate: Done\nตรวจจอ Neta V จริงแล้ว\n(Android 9 / ไม่มี gps_drv)"]
-    G --> CAR["NEXT: Laptop at Car\nVK-162 + Waze/Organic\nELM327 BT + AC 160px dump"]
-    CAR --> P3["Phase 3: In Progress\nAuto พัดลมแอร์ (Macro)\nTEMPer/Mijia + Mode 22 PID"]
-    P3 --> P4["Phase 4: In Progress\nHTTP MCP Hub + Live Address\n(รอ Wake-Word 'เนต้าวี' Toggle)"]
+    G --> VK["VK-162 Live: Done\nUsbGpsClient hAcc=4m\nOrganic Maps + Aurora"]
+    VK --> P3["NEXT - Phase 3: In Progress\nELM327 BT / TPMS Mode 22\nAC 160px dump + Auto พัดลม"]
+    P3 --> P4["Phase 4: In Progress\nHub Thai TTS + Health Check\nBrave + Open-Meteo (รอเทสต์)"]
 ```
 
 | เฟส | รายการหลัก | สถานะ |
@@ -45,13 +45,9 @@ flowchart LR
    curl.exe -L -o app-debug.apk "https://github.com/jetz001/NetaVluancher/releases/download/latest/app-debug.apk"
    adb install -r app-debug.apk
    ```
-3. **ทดสอบ `VK-162 USB GPS` (เสียบช่อง USB / Hub):**
-   ```powershell
-   adb shell lsusb
-   adb shell ls -l /dev/ttyACM* /dev/ttyUSB*
-   adb shell dumpsys location | findstr /i "gps mock"
-   ```
-   - ใช้แอป **`GNSS Commander` / `GPS Connector`** ตั้งเป็น Mock Location App → ตรวจใน **`NetaV Launcher`** ว่าใต้ตัวนาฬิกาเปลี่ยนจาก `⌖ ไม่สามารถใช้งาน GPS` → **`⌖ สถานที่ ต.xxx อ.xxx จ.xxx`**!
+3. **ทดสอบ `VK-162 USB GPS` (✅ เสร็จแล้ว 2026-12-23):**
+   - `UsbGpsClient.kt` อ่าน USB ตรง + Mock Location Bridge (`MOCK_LOCATION: allow`, **`hAcc=4m`**) ไม่ต้องใช้ `GNSS Commander` แล้ว!
+   - ยืนยันขึ้น **`⌖ อ.ลาดหลุมแก้ว จ.ปทุมธานี · 30°C ⛅`** และส่งต่อให้ **`Organic Maps` (`app.organicmaps.web`)** ใช้งานได้จริง!
 4. **เก็บพิกัดแถบแอร์ด้านล่าง (`160 px`) สำหรับ Phase 3 Auto-Fan Macro:**
    ```powershell
    adb shell uiautomator dump /sdcard/ui_ac.xml
@@ -63,7 +59,8 @@ flowchart LR
    - ยืนยันค่า `SOH%` / `Cell Delta mV` เทียบกับ `Car Scanner ELM OBD2` (โปรไฟล์ `NETA V / Aya`)
 6. **ติดตั้งแผนที่ & ตู้ชาร์จ EV แนะนำ (ไม่ลง GMS เต็มชุด):**
    - **`Waze`** (จราจรสดไทย, ~150 MB, RAM ~250–400 MB) — ส่ง Deep Link `waze://?ll=<lat>,<lon>&navigate=yes` ได้ฟรี
-   - **`Organic Maps`** (OpenStreetMap Offline 100%, แผนที่ไทย ~400 MB, RAM ~120–200 MB)
+   - **`Organic Maps`** (`app.organicmaps.web` — ✅ ติดตั้งบนรถแล้ว 2026-12-23, OpenStreetMap Offline 100%)
+   - **`Aurora Store`** (`com.aurora.store` — ✅ ติดตั้งบนรถแล้ว 2026-12-23)
    - **`PugEV`** (รวมหัวชาร์จว่าง 30+ เครือข่าย 7,200+ สถานีในไทย) — สั่งเสียง **`"หาตู้ชาร์จ" / "pugev"`** เปิดตรงได้เลย (fallback `https://pugev.com`)
    - *(MCP Maps Plugin อนาคต: ต่อ **Overpass API** + **OSRM** ฟรีเพื่อหาตู้ชาร์จ/คำนวณระยะ & แบตคงเหลือ)*
 7. **ตรวจ `MediaSession` ของวิทยุหลัก & Brave background play:**
