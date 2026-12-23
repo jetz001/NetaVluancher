@@ -674,6 +674,60 @@
         android:textSize="11sp"
         android:textStyle="bold" />
 
+    <!-- Health Check -->
+    <LinearLayout
+        android:id="@+id/optSettingsHealthCheck"
+        android:layout_width="match_parent"
+        android:layout_height="56dp"
+        android:layout_marginBottom="7dp"
+        android:background="@drawable/bg_tile_slate"
+        android:clickable="true"
+        android:focusable="true"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingStart="14dp"
+        android:paddingEnd="14dp">
+
+        <ImageView
+            android:layout_width="20dp"
+            android:layout_height="20dp"
+            android:src="@drawable/ic_battery"
+            android:tint="@color/ev_emerald"
+            android:contentDescription="Health Check" />
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:layout_marginStart="12dp"
+            android:orientation="vertical">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="ตรวจสุขภาพระบบ (Health Check)"
+                android:textColor="@color/ev_text_primary"
+                android:textSize="13sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="เช็ค GPS · Weather · Media · Hub /health → Log"
+                android:textColor="@color/ev_text_muted"
+                android:textSize="11sp" />
+        </LinearLayout>
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="RUN ›"
+            android:fontFamily="monospace"
+            android:textColor="@color/ev_emerald"
+            android:textSize="11sp"
+            android:textStyle="bold" />
+    </LinearLayout>
+
     <!-- Logs -->
     <LinearLayout
         android:id="@+id/optSettingsLogs"

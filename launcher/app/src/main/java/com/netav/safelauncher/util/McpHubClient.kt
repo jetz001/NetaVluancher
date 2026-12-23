@@ -220,4 +220,48 @@ object McpHubClient {
             }
         }
     }
+
+    fun checkHealth(
+        baseUrl: String,
+        apiKey: String,
+        onResult: (ok: Boolean, latencyMs: Long, message: String) -> Unit
+    ) {
+        val base = baseUrl.split(",", ";", "\n")
+            .map { it.trim().trimEnd('/') }
+            .firstOrNull { it.startsWith("http") }
+            ?: run {
+                onResult(false, 0L, "ยังไม่ตั้งค่า Endpoint URL")
+                return
+            }
+        val startMs = System.currentTimeMillis()
+        executor.execute {
+            val targetUrl = if (base.endsWith("/health")) base else "$base/health"
+            var conn: HttpURLConnection? = null
+            try {
+                conn = (URL(targetUrl).openConnection() as HttpURLConnection).apply {
+                    requestMethod = "GET"
+                    connectTimeout = 4000
+                    readTimeout = 5000
+                    if (apiKey.isNotBlank()) {
+                        setRequestProperty("Authorization", "Bearer $apiKey")
+                    }
+                }
+                val code = conn.responseCode
+                val elapsed = System.currentTimeMillis() - startMs
+                if (code in 200..299) {
+                    val raw = BufferedReader(InputStreamReader(conn.inputStream, Charsets.UTF_8)).readText()
+                    val obj = try { JSONObject(raw) } catch (_: Exception) { JSONObject() }
+                    val devs = obj.optJSONArray("connected_devices")?.length() ?: 0
+                    onResult(true, elapsed, "GOOD (${elapsed}ms · ADB=$devs)")
+                } else {
+                    onResult(false, elapsed, "HTTP $code (${elapsed}ms)")
+                }
+            } catch (e: Exception) {
+                val elapsed = System.currentTimeMillis() - startMs
+                onResult(false, elapsed, e.message ?: e.javaClass.simpleName)
+            } finally {
+                conn?.disconnect()
+            }
+        }
+    }
 }

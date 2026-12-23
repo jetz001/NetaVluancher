@@ -990,6 +990,10 @@ class MainActivity : AppCompatActivity() {
             { prefs.rangeChargerEnabled = it }
         )
 
+        view.findViewById<View>(R.id.optSettingsHealthCheck).setOnClickListener {
+            dialog.dismiss()
+            runHealthCheck()
+        }
         view.findViewById<View>(R.id.optSettingsLogs).setOnClickListener {
             dialog.dismiss()
             SafeDialogs.showLogsDialog(this, prefs)
@@ -1113,6 +1117,71 @@ class MainActivity : AppCompatActivity() {
             txtHeroEffUnit.text = unit.unitSuffix
         }
         refreshTripUi()
+    }
+
+    private fun runHealthCheck() {
+        val lines = mutableListOf<String>()
+        val gpsOk = lastGpsSnapshot.lastLocation != null
+        lines.add(if (gpsOk) "✅ GPS: GOOD" else "⚠️ GPS: WAIT/NO FIX")
+        val wxBadge = com.netav.safelauncher.util.WeatherHelper.lastBadge
+        lines.add(
+            when {
+                !prefs.weatherBadgeEnabled -> "⏸️ Weather: OFF"
+                wxBadge.isNotBlank() -> "✅ Weather: GOOD ($wxBadge)"
+                else -> "⚠️ Weather: WAIT"
+            }
+        )
+        val notifOk = com.netav.safelauncher.service.MediaSessionListenerService.isNotificationAccessEnabled(this)
+        lines.add(if (notifOk) "✅ Media Title: GOOD" else "⚠️ Media Title: ยังไม่เปิดสิทธิ์")
+        lines.add(if (prefs.ttsReplyEnabled) "✅ AI TTS: ON" else "🔇 AI TTS: OFF (เงียบ)")
+        val micOverlayOk = !prefs.floatingMicEnabled || Settings.canDrawOverlays(this)
+        lines.add(
+            when {
+                !prefs.floatingMicEnabled -> "⏸️ Floating Mic: OFF"
+                micOverlayOk -> "✅ Floating Mic: GOOD"
+                else -> "⚠️ Floating Mic: ยังไม่ให้สิทธิ์ทับแอป"
+            }
+        )
+        val dbOk = try {
+            val db = com.netav.safelauncher.data.NetaVDatabaseHelper(this)
+            db.readableDatabase.rawQuery("SELECT COUNT(*) FROM trips", null).use { c ->
+                val count = if (c.moveToFirst()) c.getInt(0) else 0
+                lines.add("✅ SQLite DB: GOOD ($count trips)")
+            }
+            true
+        } catch (e: Exception) {
+            lines.add("⚠️ SQLite DB: ${e.message}")
+            false
+        }
+
+        if (prefs.apiBaseUrl.isBlank()) {
+            lines.add("⚠️ MCP Hub: ยังไม่ตั้งค่า URL")
+            val summary = lines.joinToString("\n")
+            val overall = if (gpsOk && notifOk && dbOk) "GOOD" else "PARTIAL"
+            CrashLogger.info(this, "HealthCheck=$overall | ${lines.joinToString(" ; ")}")
+            android.app.AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+                .setTitle("Health Check · $overall")
+                .setMessage(summary)
+                .setPositiveButton("ปิด", null)
+                .setNeutralButton("ดู Log") { _, _ -> SafeDialogs.showLogsDialog(this, prefs) }
+                .show()
+            return
+        }
+
+        Toast.makeText(this, "กำลังตรวจสุขภาพระบบ & MCP Hub...", Toast.LENGTH_SHORT).show()
+        McpHubClient.checkHealth(prefs.apiBaseUrl, prefs.apiKey) { ok, _, msg ->
+            runOnUiThread {
+                lines.add(if (ok) "✅ MCP Hub: $msg" else "⚠️ MCP Hub: $msg")
+                val overall = if (ok && dbOk) "GOOD" else "WARN"
+                CrashLogger.info(this, "HealthCheck=$overall | ${lines.joinToString(" ; ")}")
+                android.app.AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+                    .setTitle("Health Check · $overall")
+                    .setMessage(lines.joinToString("\n"))
+                    .setPositiveButton("ปิด", null)
+                    .setNeutralButton("ดู Log") { _, _ -> SafeDialogs.showLogsDialog(this, prefs) }
+                    .show()
+            }
+        }
     }
 
     private fun renderLiveLocationLine() {
