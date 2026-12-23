@@ -41,6 +41,8 @@ class MainActivity : AppCompatActivity() {
     private lateinit var dbHelper: com.netav.safelauncher.data.NetaVDatabaseHelper
     private lateinit var repo: AppRepository
     private lateinit var gpsHelper: GpsSpeedHelper
+    private lateinit var usbGpsClient: com.netav.safelauncher.util.UsbGpsClient
+    private var usbGpsActiveFix: Boolean = false
     private lateinit var voiceRecorder: VoiceRecorderHelper
     private val liveTripTracker = com.netav.safelauncher.util.LiveTripTracker()
     private var tripTickRunnable: Runnable? = null
@@ -113,6 +115,7 @@ class MainActivity : AppCompatActivity() {
         dbHelper.migrateFromPrefsIfEmpty(prefs)
         repo = AppRepository(this)
         gpsHelper = GpsSpeedHelper(this)
+        usbGpsClient = com.netav.safelauncher.util.UsbGpsClient(this)
         voiceRecorder = VoiceRecorderHelper(this)
         audioManager = getSystemService(AUDIO_SERVICE) as android.media.AudioManager
 
@@ -157,17 +160,61 @@ class MainActivity : AppCompatActivity() {
                 }
             }
             runOnUiThread {
-                if (loc == null) {
+                if (loc == null && !usbGpsActiveFix) {
                     txtLiveLocation.text = when (snap.overallStatus) {
                         HealthStatus.WATCH -> "⌖ กำลังค้นหาสัญญาณ GPS..."
                         HealthStatus.NORMAL -> "⌖ กำลังอ่านชื่อสถานที่..."
                         else -> "⌖ ไม่สามารถใช้งาน GPS"
                     }
                 }
-                speedGauge.update(snap.speedKmh, snap.overallStatus)
-                refreshStatusPill()
+                if (!usbGpsActiveFix) {
+                    speedGauge.update(snap.speedKmh, snap.overallStatus)
+                    refreshStatusPill()
+                }
                 if (liveTripTracker.isActive()) {
                     refreshTripUi()
+                }
+            }
+        }
+        usbGpsClient.start { u ->
+            CrashLogger.info(this, "USB GPS: ${u.statusText}")
+            val uLoc = u.location
+            if (u.hasFix && uLoc != null) {
+                usbGpsActiveFix = true
+                lastGpsSnapshot = lastGpsSnapshot.copy(
+                    lastLocation = uLoc,
+                    speedKmh = uLoc.speed * 3.6f,
+                    satellitesUsed = u.satellites,
+                    overallStatus = HealthStatus.NORMAL,
+                    verdictThai = u.statusText
+                )
+                if (liveTripTracker.isActive()) {
+                    liveTripTracker.addFix(uLoc.latitude, uLoc.longitude, uLoc.accuracy, uLoc.speed * 3.6f)
+                }
+                speedGauge.update(uLoc.speed * 3.6f, HealthStatus.NORMAL)
+                refreshStatusPill()
+                ReverseGeocoder.lookupPlaceThai(uLoc.latitude, uLoc.longitude) { place ->
+                    lastPlaceText = place
+                    runOnUiThread { renderLiveLocationLine() }
+                }
+                if (prefs.weatherBadgeEnabled || prefs.rainHeadlightAlertEnabled) {
+                    com.netav.safelauncher.util.WeatherHelper.fetchWeatherStatus(uLoc.latitude, uLoc.longitude) { status ->
+                        lastWeatherBadge = if (prefs.weatherBadgeEnabled) status.badge else ""
+                        runOnUiThread {
+                            renderLiveLocationLine()
+                            if (status.isRaining && prefs.rainHeadlightAlertEnabled) {
+                                maybeNotifyRainHeadlight()
+                            }
+                        }
+                    }
+                } else {
+                    renderLiveLocationLine()
+                }
+            } else {
+                usbGpsActiveFix = false
+                if (u.connected) {
+                    txtLiveLocation.text = "⌖ ${u.statusText}"
+                    setStatusPillWithDot(if (repo.isNetworkConnected()) "Wi-Fi ON" else "Wi-Fi OFF", "#FF9F0A")
                 }
             }
         }
@@ -191,6 +238,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onStop() {
+        usbGpsClient.stop()
         gpsHelper.stop()
         super.onStop()
     }
@@ -1094,13 +1142,32 @@ class MainActivity : AppCompatActivity() {
 
     private fun refreshStatusPill() {
         val net = if (repo.isNetworkConnected()) "Wi-Fi ON" else "Wi-Fi OFF"
-        val gps = when (lastGpsSnapshot.overallStatus) {
-            HealthStatus.NORMAL -> "GPS 🟢"
-            HealthStatus.WATCH -> "GPS 🟡"
-            HealthStatus.LOW -> "GPS 🔴"
-            HealthStatus.UNKNOWN -> "GPS --"
+        val dotColor = when (lastGpsSnapshot.overallStatus) {
+            HealthStatus.NORMAL -> "#30D158"
+            HealthStatus.WATCH -> "#FF9F0A"
+            HealthStatus.LOW -> "#FF453A"
+            HealthStatus.UNKNOWN -> null
         }
-        statusPill.text = "$net  •  $gps"
+        setStatusPillWithDot(net, dotColor)
+    }
+
+    private fun setStatusPillWithDot(net: String, dotHex: String?) {
+        if (dotHex == null) {
+            statusPill.text = "$net  •  GPS --"
+            return
+        }
+        val text = "$net  •  GPS ●"
+        val span = android.text.SpannableString(text)
+        val dotIdx = text.lastIndexOf('●')
+        if (dotIdx >= 0) {
+            span.setSpan(
+                android.text.style.ForegroundColorSpan(android.graphics.Color.parseColor(dotHex)),
+                dotIdx,
+                dotIdx + 1,
+                android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
+            )
+        }
+        statusPill.text = span
     }
 
     private fun refreshHeroEfficiency() {
