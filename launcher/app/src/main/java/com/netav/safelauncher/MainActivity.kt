@@ -1139,24 +1139,31 @@ class MainActivity : AppCompatActivity() {
 
         val view = layoutInflater.inflate(R.layout.dialog_voice_recording, null)
         val txtStatus = view.findViewById<TextView>(R.id.txtVoiceStatus)
+        val waveform = view.findViewById<com.netav.safelauncher.ui.VoiceWaveformView>(R.id.voiceWaveformView)
         val dialog = android.app.AlertDialog.Builder(this)
             .setView(view)
             .setCancelable(true)
             .create()
         dialog.window?.setBackgroundDrawableResource(android.R.color.transparent)
-        dialog.setOnCancelListener {
-            voiceRecorder.stopAndDiscard()
+
+        val vad = com.netav.safelauncher.util.VoiceVadController(System.currentTimeMillis())
+        var finished = false
+        var tickRunnable: Runnable? = null
+
+        fun stopPolling() {
+            tickRunnable?.let { uiHandler.removeCallbacks(it) }
+            tickRunnable = null
         }
-        view.findViewById<View>(R.id.btnVoiceCancel).setOnClickListener {
-            voiceRecorder.stopAndDiscard()
-            dialog.dismiss()
-        }
-        view.findViewById<View>(R.id.btnVoiceSend).setOnClickListener {
+
+        fun sendRecordedAudio() {
+            if (finished) return
+            finished = true
+            stopPolling()
             val file = voiceRecorder.stopAndGetFile()
             if (file == null) {
                 Toast.makeText(this, "ไม่พบเสียงที่บันทึกไว้ ลองพูดอีกครั้ง", Toast.LENGTH_SHORT).show()
                 dialog.dismiss()
-                return@setOnClickListener
+                return
             }
             txtStatus.text = "กำลังส่งเข้า API..."
             McpHubClient.sendAudio(
@@ -1176,7 +1183,68 @@ class MainActivity : AppCompatActivity() {
                 }
             }
         }
+
+        fun cancelNoSpeech(message: String) {
+            if (finished) return
+            finished = true
+            stopPolling()
+            voiceRecorder.stopAndDiscard()
+            dialog.dismiss()
+            Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
+        }
+
+        dialog.setOnCancelListener {
+            finished = true
+            stopPolling()
+            voiceRecorder.stopAndDiscard()
+        }
+        dialog.setOnDismissListener {
+            stopPolling()
+            waveform.reset()
+        }
+        view.findViewById<View>(R.id.btnVoiceCancel).setOnClickListener {
+            finished = true
+            stopPolling()
+            voiceRecorder.stopAndDiscard()
+            dialog.dismiss()
+        }
+        view.findViewById<View>(R.id.btnVoiceSend).setOnClickListener {
+            sendRecordedAudio()
+        }
+
+        val runner = object : Runnable {
+            override fun run() {
+                if (finished || !voiceRecorder.isRecording) return
+                val amp = voiceRecorder.getMaxAmplitude()
+                when (vad.update(System.currentTimeMillis(), amp)) {
+                    com.netav.safelauncher.util.VadDecision.CALIBRATING -> {
+                        waveform.pushAmplitude(amp, isSpeech = false)
+                        txtStatus.text = "กำลังวัดเสียงรบกวน..."
+                    }
+                    com.netav.safelauncher.util.VadDecision.LISTENING -> {
+                        waveform.pushAmplitude(amp, isSpeech = false)
+                        txtStatus.text = "กำลังฟัง..."
+                    }
+                    com.netav.safelauncher.util.VadDecision.SPEECH -> {
+                        waveform.pushAmplitude(amp, isSpeech = true)
+                        txtStatus.text = "ได้ยินเสียงแล้ว..."
+                    }
+                    com.netav.safelauncher.util.VadDecision.CANCEL_NO_SPEECH -> {
+                        cancelNoSpeech("ไม่ได้ยินเสียงพูด — ปิดการบันทึกแล้ว")
+                        return
+                    }
+                    com.netav.safelauncher.util.VadDecision.AUTO_SEND_SILENCE,
+                    com.netav.safelauncher.util.VadDecision.AUTO_SEND_MAX_DURATION -> {
+                        sendRecordedAudio()
+                        return
+                    }
+                }
+                uiHandler.postDelayed(this, 60L)
+            }
+        }
+        tickRunnable = runner
         dialog.show()
+        uiHandler.postDelayed(runner, 80L)
     }
 
     private fun sendToMcpHub(prompt: String) {

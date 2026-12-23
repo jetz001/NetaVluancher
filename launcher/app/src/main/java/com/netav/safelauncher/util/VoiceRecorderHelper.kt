@@ -6,7 +6,9 @@ import java.io.File
 
 /**
  * Lightweight short push-to-talk recorder (.m4a AAC, max 10s).
- * Writes only to app cacheDir and never streams audio before user taps the mic button.
+ * Prefers VOICE_RECOGNITION audio source for hardware noise suppression / AGC in EV cabins
+ * (falls back to MIC cleanly if unsupported on the head unit ROM).
+ * Writes only to app cacheDir and exposes maxAmplitude for live waveform + VAD.
  */
 class VoiceRecorderHelper(private val context: Context) {
 
@@ -21,9 +23,20 @@ class VoiceRecorderHelper(private val context: Context) {
         val file = File(context.cacheDir, "netav_ptt.m4a")
         if (file.exists()) file.delete()
 
-        @Suppress("DEPRECATION")
-        val mr = MediaRecorder().apply {
-            setAudioSource(MediaRecorder.AudioSource.MIC)
+        val mr = try {
+            createAndStart(file, MediaRecorder.AudioSource.VOICE_RECOGNITION)
+        } catch (_: Exception) {
+            createAndStart(file, MediaRecorder.AudioSource.MIC)
+        }
+        recorder = mr
+        outputFile = file
+        return file
+    }
+
+    @Suppress("DEPRECATION")
+    private fun createAndStart(file: File, audioSource: Int): MediaRecorder {
+        return MediaRecorder().apply {
+            setAudioSource(audioSource)
             setOutputFormat(MediaRecorder.OutputFormat.MPEG_4)
             setAudioEncoder(MediaRecorder.AudioEncoder.AAC)
             setAudioSamplingRate(16000)
@@ -34,9 +47,15 @@ class VoiceRecorderHelper(private val context: Context) {
             prepare()
             start()
         }
-        recorder = mr
-        outputFile = file
-        return file
+    }
+
+    fun getMaxAmplitude(): Int {
+        val mr = recorder ?: return 0
+        return try {
+            mr.maxAmplitude.coerceAtLeast(0)
+        } catch (_: Exception) {
+            0
+        }
     }
 
     fun stopAndGetFile(): File? {
