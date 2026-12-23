@@ -136,6 +136,20 @@
                         android:textColor="@color/ev_text_secondary"
                         android:textSize="11sp"
                         android:letterSpacing="0.12" />
+
+                    <!-- Live current location text: Place · Subdistrict · District · Province -->
+                    <TextView
+                        android:id="@+id/txtLiveLocation"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="4dp"
+                        android:clickable="true"
+                        android:focusable="true"
+                        android:ellipsize="end"
+                        android:maxLines="2"
+                        android:text="⌖ รอสัญญาณ GPS (แตะเช็ค)"
+                        android:textColor="@color/ev_cyan"
+                        android:textSize="11sp" />
                 </LinearLayout>
 
                 <com.netav.safelauncher.ui.SpeedArcGaugeView

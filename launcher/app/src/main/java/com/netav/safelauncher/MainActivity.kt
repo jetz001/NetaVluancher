@@ -27,6 +27,7 @@ import com.netav.safelauncher.util.BatteryHealthEvaluator
 import com.netav.safelauncher.util.CrashLogger
 import com.netav.safelauncher.util.GpsSnapshot
 import com.netav.safelauncher.util.GpsSpeedHelper
+import com.netav.safelauncher.util.ReverseGeocoder
 import com.netav.safelauncher.util.McpHubClient
 import com.netav.safelauncher.util.MediaControlHelper
 import com.netav.safelauncher.util.VoiceAction
@@ -48,6 +49,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var extraDimOverlay: View
     private lateinit var speedGauge: SpeedArcGaugeView
     private lateinit var statusPill: TextView
+    private lateinit var txtLiveLocation: TextView
     private lateinit var txtMapsSub: TextView
     private lateinit var txtWifiSub: TextView
     private lateinit var txtAaSub: TextView
@@ -127,6 +129,13 @@ class MainActivity : AppCompatActivity() {
             if (liveTripTracker.isActive() && loc != null) {
                 liveTripTracker.addFix(loc.latitude, loc.longitude, loc.accuracy, snap.speedKmh)
             }
+            if (loc != null) {
+                ReverseGeocoder.lookupPlaceThai(loc.latitude, loc.longitude) { place ->
+                    runOnUiThread {
+                        txtLiveLocation.text = "⌖ $place"
+                    }
+                }
+            }
             runOnUiThread {
                 speedGauge.update(snap.speedKmh, snap.overallStatus)
                 refreshStatusPill()
@@ -155,6 +164,7 @@ class MainActivity : AppCompatActivity() {
         extraDimOverlay = findViewById(R.id.extraDimOverlay)
         speedGauge = findViewById(R.id.speedGauge)
         statusPill = findViewById(R.id.statusPill)
+        txtLiveLocation = findViewById(R.id.txtLiveLocation)
         txtMapsSub = findViewById(R.id.txtMapsSub)
         txtWifiSub = findViewById(R.id.txtWifiSub)
         txtAaSub = findViewById(R.id.txtAaSub)
@@ -205,6 +215,11 @@ class MainActivity : AppCompatActivity() {
 
     private fun setupActions() {
         speedGauge.setOnClickListener {
+            SafeDialogs.showGpsCheckDialog(this, gpsHelper, repo) {
+                requestLocationPermissionIfNeeded()
+            }
+        }
+        txtLiveLocation.setOnClickListener {
             SafeDialogs.showGpsCheckDialog(this, gpsHelper, repo) {
                 requestLocationPermissionIfNeeded()
             }

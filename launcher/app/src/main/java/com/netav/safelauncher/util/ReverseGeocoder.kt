@@ -93,14 +93,27 @@ object ReverseGeocoder {
             val root = JSONObject(jsonRaw)
             val addr = root.optJSONObject("address")
             if (addr != null) {
-                val road = addr.optString("road").ifBlank { addr.optString("neighbourhood") }
-                val sub = addr.optString("suburb").ifBlank { addr.optString("village") }
-                val dist = addr.optString("city_district").ifBlank { addr.optString("county") }
-                val prov = addr.optString("state").ifBlank { addr.optString("city") }
-                val parts = listOf(road, sub, dist, prov).filter { it.isNotBlank() }.distinct().take(3)
+                val place = addr.optString("amenity")
+                    .ifBlank { addr.optString("building") }
+                    .ifBlank { addr.optString("shop") }
+                    .ifBlank { addr.optString("road") }
+                    .ifBlank { addr.optString("neighbourhood") }
+                val subDistrict = addr.optString("suburb")
+                    .ifBlank { addr.optString("quarter") }
+                    .ifBlank { addr.optString("village") }
+                    .ifBlank { addr.optString("town") }
+                val district = addr.optString("city_district")
+                    .ifBlank { addr.optString("county") }
+                    .ifBlank { addr.optString("municipality") }
+                val province = addr.optString("state")
+                    .ifBlank { addr.optString("province") }
+                    .ifBlank { addr.optString("city") }
+                val parts = listOf(place, subDistrict, district, province)
+                    .filter { it.isNotBlank() }
+                    .distinct()
                 if (parts.isNotEmpty()) return parts.joinToString(" · ")
             }
-            root.optString("display_name").split(',').take(3).joinToString(" · ").trim()
+            root.optString("display_name").split(',').take(4).joinToString(" · ").trim()
         } catch (_: Exception) {
             ""
         }
