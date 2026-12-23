@@ -15,9 +15,42 @@ from __future__ import annotations
 
 import json
 import os
+import time
 import urllib.error
 import urllib.request
 from typing import Any, Callable
+
+NVIDIA_BASE_URL = "https://integrate.api.nvidia.com/v1"
+NVIDIA_CHAT_URL = f"{NVIDIA_BASE_URL}/chat/completions"
+NVIDIA_MODELS_URL = f"{NVIDIA_BASE_URL}/models"
+DEFAULT_NVIDIA_MODEL_PRIORITY = [
+    "qwen/qwen4-35b-a3b",
+    "nvidia/nemotron-3.5-lightning-30b-a3b",
+    "nvidia/nemotron-3.5-bolt-e4b",
+    "nvidia/nemotron-3.5-super-vl-120b-a12b",
+    "google/gemma-3-12b-it",
+    "moonshotai/kimi-k3.1-pro",
+]
+_NVIDIA_EXCLUDE_KEYWORDS = (
+    "embed",
+    "nvclip",
+    "decision",
+    "decider",
+    "guard",
+    "detector",
+    "pii",
+    "pose",
+    "proteina",
+    "calibration",
+    "translate",
+    "bnr",
+    "studiovoice",
+    "kumo",
+    "cosmos",
+    "starcoder",
+)
+_NVIDIA_MODEL_CACHE_TTL_SEC = 6 * 3600
+_nvidia_model_cache: tuple[float, list[str]] = (0.0, [])
 
 OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions"
 DEFAULT_OPENROUTER_MODELS = [
@@ -69,6 +102,57 @@ def _http_post_json(
         return json.loads(resp.read().decode("utf-8"))
 
 
+def _http_get_json(
+    url: str,
+    headers: dict[str, str],
+    timeout: int = 8,
+) -> dict[str, Any]:
+    req = urllib.request.Request(url, headers=headers, method="GET")
+    with urllib.request.urlopen(req, timeout=timeout) as resp:
+        return json.loads(resp.read().decode("utf-8"))
+
+
+def _rank_nvidia_models(available_ids: list[str], requested_model: str | None = None) -> list[str]:
+    """Rank live NVIDIA NIM model IDs for fast Thai chat & tool calling."""
+    live = [
+        mid
+        for mid in available_ids
+        if mid and not any(bad in mid.lower() for bad in _NVIDIA_EXCLUDE_KEYWORDS)
+    ]
+    live_set = set(live)
+    ranked: list[str] = []
+    if requested_model and requested_model in live_set:
+        ranked.append(requested_model)
+    for pref in DEFAULT_NVIDIA_MODEL_PRIORITY:
+        if pref in live_set and pref not in ranked:
+            ranked.append(pref)
+    return ranked or list(DEFAULT_NVIDIA_MODEL_PRIORITY[:3])
+
+
+def discover_nvidia_models(
+    api_key: str,
+    requested_model: str | None = None,
+    get_fn: Callable[..., dict[str, Any]] = _http_get_json,
+    now_ts: float | None = None,
+) -> list[str]:
+    """Auto-discover active NVIDIA NIM models via /v1/models (cached for 6 hours)."""
+    global _nvidia_model_cache
+    ts = now_ts if now_ts is not None else time.time()
+    cached_at, cached_ids = _nvidia_model_cache
+    if cached_ids and (ts - cached_at) < _NVIDIA_MODEL_CACHE_TTL_SEC:
+        return _rank_nvidia_models(cached_ids, requested_model=requested_model)
+    try:
+        resp = get_fn(NVIDIA_MODELS_URL, {"Authorization": f"Bearer {api_key}"}, 8)
+        ids = [str(item.get("id", "")).strip() for item in (resp.get("data") or []) if isinstance(item, dict)]
+        ids = [i for i in ids if i]
+        if ids:
+            _nvidia_model_cache = (ts, ids)
+            return _rank_nvidia_models(ids, requested_model=requested_model)
+    except Exception:
+        pass
+    return _rank_nvidia_models(list(DEFAULT_NVIDIA_MODEL_PRIORITY), requested_model=requested_model)
+
+
 def _execute_tool(
     name: str,
     args: dict[str, Any],
@@ -92,7 +176,9 @@ def _execute_tool(
     return fn(**safe_args)
 
 
-def call_openrouter(
+def call_openai_compatible(
+    provider_name: str,
+    chat_url: str,
     prompt: str,
     api_key: str,
     models: list[str],
@@ -101,7 +187,7 @@ def call_openrouter(
     device: str | None = None,
     post_fn: Callable[..., dict[str, Any]] = _http_post_json,
 ) -> dict[str, Any]:
-    """Try each OpenRouter model in order with read-only tool-calling support."""
+    """Try each model in order on any OpenAI-compatible endpoint with read-only tool calling."""
     errors: list[str] = []
     headers = {
         "Authorization": f"Bearer {api_key}",
@@ -117,7 +203,7 @@ def call_openrouter(
                 {"role": "user", "content": prompt},
             ]
             resp = post_fn(
-                OPENROUTER_URL,
+                chat_url,
                 {"model": model, "messages": messages, "tools": tools_schema, "tool_choice": "auto"},
                 headers,
                 12,
@@ -137,24 +223,52 @@ def call_openrouter(
                         "content": json.dumps(tool_data, ensure_ascii=False),
                     }
                 )
-                follow = post_fn(OPENROUTER_URL, {"model": model, "messages": messages}, headers, 12)
+                follow = post_fn(chat_url, {"model": model, "messages": messages}, headers, 12)
                 reply = (follow["choices"][0]["message"].get("content") or "").strip()
                 return {
-                    "provider": f"openrouter:{model}",
+                    "provider": f"{provider_name}:{model}",
                     "tool": t_name,
                     "reply": reply or json.dumps(tool_data, ensure_ascii=False),
                     "data": tool_data,
                 }
             reply = (msg.get("content") or "").strip()
             if reply:
-                return {"provider": f"openrouter:{model}", "tool": "llm_direct", "reply": reply, "data": {}}
+                return {"provider": f"{provider_name}:{model}", "tool": "llm_direct", "reply": reply, "data": {}}
             errors.append(f"{model}: empty response")
         except (urllib.error.HTTPError, urllib.error.URLError, KeyError, ValueError, TimeoutError) as exc:
             errors.append(f"{model}: {exc}")
         except Exception as exc:
             errors.append(f"{model}: {exc}")
 
-    raise RuntimeError("OpenRouter models failed: " + " | ".join(errors))
+    raise RuntimeError(f"{provider_name} models failed: " + " | ".join(errors))
+
+
+def call_openrouter(
+    prompt: str,
+    api_key: str,
+    models: list[str],
+    mcp_tools: list[dict[str, Any]],
+    dispatch: dict[str, Callable[..., Any]],
+    device: str | None = None,
+    post_fn: Callable[..., dict[str, Any]] = _http_post_json,
+) -> dict[str, Any]:
+    return call_openai_compatible(
+        "openrouter", OPENROUTER_URL, prompt, api_key, models, mcp_tools, dispatch, device=device, post_fn=post_fn
+    )
+
+
+def call_nvidia_nim(
+    prompt: str,
+    api_key: str,
+    models: list[str],
+    mcp_tools: list[dict[str, Any]],
+    dispatch: dict[str, Callable[..., Any]],
+    device: str | None = None,
+    post_fn: Callable[..., dict[str, Any]] = _http_post_json,
+) -> dict[str, Any]:
+    return call_openai_compatible(
+        "nvidia", NVIDIA_CHAT_URL, prompt, api_key, models, mcp_tools, dispatch, device=device, post_fn=post_fn
+    )
 
 
 def call_gemini(
@@ -216,9 +330,21 @@ def resolve_with_fallback(
     device: str | None = None,
     requested_model: str | None = None,
     post_fn: Callable[..., dict[str, Any]] = _http_post_json,
+    get_fn: Callable[..., dict[str, Any]] = _http_get_json,
 ) -> dict[str, Any]:
-    """Run OpenRouter (multi-model) -> Gemini -> Local deterministic MCP router."""
+    """Run NVIDIA NIM (single-key auto-discover) -> OpenRouter -> Gemini -> Local MCP router."""
     fallback_trace: list[str] = []
+
+    nv_key = os.environ.get("NVIDIA_API_KEY", "").strip()
+    if nv_key:
+        env_nv = [m.strip() for m in os.environ.get("NVIDIA_MODELS", "").split(",") if m.strip()]
+        nv_models = env_nv or discover_nvidia_models(nv_key, requested_model=requested_model, get_fn=get_fn)
+        try:
+            res = call_nvidia_nim(prompt, nv_key, nv_models, mcp_tools, dispatch, device=device, post_fn=post_fn)
+            res["fallback_trace"] = fallback_trace
+            return res
+        except Exception as exc:
+            fallback_trace.append(str(exc))
 
     or_key = os.environ.get("OPENROUTER_API_KEY", "").strip()
     if or_key:

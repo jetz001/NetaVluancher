@@ -45,7 +45,7 @@ flowchart LR
 |---|---|---|---|
 | **Phase 0** | สคริปต์อ่านสเปกจอรถแบบ Read-Only (`scripts/collect_headunit_diag.ps1`) | `wm size`, `dumpsys location`, `logcat` | ✅ เสร็จแล้ว |
 | **Phase 1** | Coexist Safe Launcher (`minSdk 26`, `targetSdk 29`), Zen Glass + Neta V X-Ray Hero, Extra-Dim `0–80%`, EV Efficiency, แบต 12V & `1P112S`, `Waze`/`Organic Maps`/`Brave`/`Kiwi`/`PugEV`/`LINE`, `SETTING` 4 หมวด (`ScrollView`) รวม `API Key` + `Health Check` + `Log/Crash` | `b9e995d`, `c738acf`, `5141f38`, `718fd81` | ✅ เสร็จแล้ว |
-| **Phase 2** | `MediaSessionListenerService` (ชื่อเพลงสดจาก Brave/Spotify/Radio), ELM327 Read-Only guard, SQLite 4 ตาราง (`NetaVDatabaseHelper.kt`), `LiveTripTracker.kt`, **MCP Harness 13 tools (`11/11` tests)**, GitHub Actions CI (`latest/app-debug.apk`) | `89a5a17`, `7d4cfb2`, `22c968c` | ✅ เสร็จแล้ว |
+| **Phase 2** | `MediaSessionListenerService` (ชื่อเพลงสดจาก Brave/Spotify/Radio), ELM327 Read-Only guard, SQLite 4 ตาราง (`NetaVDatabaseHelper.kt`), `LiveTripTracker.kt`, **MCP Harness 13 tools (`12/12` tests)**, GitHub Actions CI (`latest/app-debug.apk`) | `89a5a17`, `7d4cfb2`, `22c968c` | ✅ เสร็จแล้ว |
 | **Testing Gate** (`2026-12-22`) | ตรวจจอ Neta V จริง: `ac8257_demo`, Android 9, `1080×1920`, `240 dpi`, top `252px` / AC `160px`, ว่าง `48/53 GB`, ไม่มี `gps_drv`/GMS/AA | `e0da3b7` | ✅ ผ่านบนรถจริง |
 | **VK-162 Live** (`2026-12-23`) | `UsbGpsClient.kt` (pure `UsbManager` + Mock Location Bridge `hAcc=4m`), ล็อกจริง **`⌖ อ.ลาดหลุมแก้ว จ.ปทุมธานี · 30°C ⛅`**, ลง `Organic Maps` (`app.organicmaps.web`) + `Aurora Store` + เปิด `Notification Access` | `196c563`, `db20778` | ✅ ผ่านบนรถจริง |
 | **Phase 4 Core** (`2026-12-23`) | Voice VAD + Waveform 18 แท่ง, **Hub Thai TTS (`POST /tts` + `TtsPlayerHelper`) + Mute AI ด่วน**, Open-Meteo + **เตือนไฟหน้าฝนตก (40m cooldown, Read-Only)**, `POST /backup` + หน้า `GET /` สำหรับ Brave, **AI/MCP Log + Masking + Filter + Copy**, **Health Check (รวม OBD2 BT & battery snapshot)**, **LINE Reader (RAM-only, Default `OFF`) + `📍 ส่งพิกัดกลับ`**, **Auto-Trip เริ่มอัตโนมัติ + `SETTING` toggle**, **`Organic Maps` auto-zoom (`geo:lat,lon?z=16`)** | `56ca931`, `22c968c`, `a88d8bb`, `c279bd0`, `8e78dbd`, `dd4aae0`, `110a160`, `74f7160`, `0eeb121`, `81b5a9b` | ✅ โค้ดครบ / ⏳ รอเทสต์บนรถ (**Task A**) |
@@ -86,8 +86,8 @@ flowchart LR
 |---|---|
 | `netav_mcp_server.py` | MCP JSON-RPC 2.0 over stdio, **13 read-only tools** (รวม `reverse_geocode_location`, `get_weather_forecast`, `check/set_floating_mic_overlay`, `open_car_app` allowlist มี `"line"`, `"radio"`) |
 | `netav_mcp_http_hub.py` | Pure stdlib HTTP Hub (port `8765`, optional `NETAV_HUB_TOKEN`): `GET /` (หน้า Brave status + ลิงก์ `drive.google.com` ไม่ต้องลง GMS), `GET /health`, `GET /tools`, `POST /`, `POST /voice`, **`POST /tts`** (`synthesize_tts_mp3()`, max 200 chars, pure stdlib Google Translate TTS), **`POST /backup`** (`backups/YYYY-MM-DD/`, max 5 MB, sanitize filename) |
-| `llm_fallback.py` | **3-tier AI API Limit Fallback**: (1) OpenRouter 4 free models → (2) Gemini (`GEMINI_API_KEY`) → (3) Local deterministic MCP router |
-| `test_netav_mcp.py` | Unit tests: `py -m unittest -v test_netav_mcp.py` (**11/11 OK**) |
+| `llm_fallback.py` | **Single-Key Auto-Discover + Multi-Tier AI Fallback**: (1) **NVIDIA NIM (`NVIDIA_API_KEY`)** Auto-Discover `/v1/models` (cache 6 ชม., เลือก `qwen/qwen4-35b-a3b` → `nemotron-3.5-lightning-30b-a3b` → `nemotron-3.5-bolt-e4b`) → (2) OpenRouter 4 free models → (3) Gemini (`GEMINI_API_KEY`) → (4) Local deterministic MCP router |
+| `test_netav_mcp.py` | Unit tests: `py -m unittest -v test_netav_mcp.py` (**12/12 OK**) |
 
 ---
 

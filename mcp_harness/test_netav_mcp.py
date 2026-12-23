@@ -215,6 +215,39 @@ class NetaVMcpHarnessTest(unittest.TestCase):
         self.assertEqual(audio, b"ID3fake_mp3")
         self.assertEqual(source, "hub_tts_google_translate")
 
+    def test_nvidia_auto_discover_and_fallback(self):
+        llm_fallback._nvidia_model_cache = (0.0, [])
+        fake_models = {
+            "data": [
+                {"id": "nvidia/embed-qa-4"},
+                {"id": "nvidia/nemotron-3.5-bolt-e4b"},
+                {"id": "nvidia/nemotron-3.5-lightning-30b-a3b"},
+                {"id": "qwen/qwen4-35b-a3b"},
+                {"id": "fastino/gliner2-pii"},
+            ]
+        }
+        ranked = llm_fallback.discover_nvidia_models(
+            "nv-test", get_fn=lambda url, headers, timeout: fake_models, now_ts=1000.0
+        )
+        self.assertEqual(
+            ranked,
+            ["qwen/qwen4-35b-a3b", "nvidia/nemotron-3.5-lightning-30b-a3b", "nvidia/nemotron-3.5-bolt-e4b"],
+        )
+
+        with patch.dict(os.environ, {"NVIDIA_API_KEY": "nv-test", "OPENROUTER_API_KEY": "", "GEMINI_API_KEY": ""}, clear=False):
+            res = llm_fallback.resolve_with_fallback(
+                prompt="สวัสดี",
+                mcp_tools=srv.TOOLS,
+                dispatch=srv.DISPATCH,
+                local_router_fn=lambda p, d: ("local", "fallback", {}),
+                get_fn=lambda url, headers, timeout: fake_models,
+                post_fn=lambda url, payload, headers, timeout: {
+                    "choices": [{"message": {"role": "assistant", "content": "ตอบจาก NVIDIA Qwen ครับ"}}]
+                },
+            )
+            self.assertEqual(res["provider"], "nvidia:qwen/qwen4-35b-a3b")
+            self.assertIn("NVIDIA Qwen", res["reply"])
+
 
 if __name__ == "__main__":
     unittest.main()
