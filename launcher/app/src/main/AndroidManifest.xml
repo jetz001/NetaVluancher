@@ -10,6 +10,9 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- Optional microphone permission for direct push-to-talk audio sent to user-configured API/MCP Hub -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <!-- Optional overlay for opt-in draggable translucent floating mic button (Default: OFF) -->
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <!-- Standard install-time permissions on Android 10 (targetSdk 29) for Read-Only ELM327 SPP -->
     <uses-permission android:name="android.permission.BLUETOOTH" />
     <uses-permission android:name="android.permission.BLUETOOTH_ADMIN" />
@@ -50,6 +53,10 @@
                 android:name="android.hardware.usb.action.USB_DEVICE_ATTACHED"
                 android:resource="@xml/device_filter" />
         </activity>
+
+        <service
+            android:name=".service.FloatingMicService"
+            android:exported="false" />
 
     </application>
 

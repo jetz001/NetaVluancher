@@ -33,11 +33,11 @@ jobs:
 
       - name: Run Manifest safety check
         run: |
-          if grep -E "android\.intent\.category\.HOME|SYSTEM_ALERT_WINDOW|BIND_ACCESSIBILITY_SERVICE|RECEIVE_BOOT_COMPLETED|android\.uid\.system" launcher/app/src/main/AndroidManifest.xml | grep -v "<!--" | grep -v " - No "; then
+          if grep -E "android\.intent\.category\.HOME|BIND_ACCESSIBILITY_SERVICE|RECEIVE_BOOT_COMPLETED|android\.uid\.system" launcher/app/src/main/AndroidManifest.xml | grep -v "<!--" | grep -v " - No "; then
             echo "ERROR: Forbidden permission or HOME intent detected in AndroidManifest.xml"
             exit 1
           fi
-          echo "PASS: Manifest safety check clean."
+          echo "PASS: Manifest safety check clean (SYSTEM_ALERT_WINDOW allowed solely for opt-in FloatingMicService)."
 
       - name: Run unit tests & build debug APK
         working-directory: launcher

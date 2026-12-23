@@ -156,6 +156,14 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    override fun onNewIntent(intent: Intent?) {
+        super.onNewIntent(intent)
+        if (intent?.getBooleanExtra(com.netav.safelauncher.service.FloatingMicService.EXTRA_TRIGGER_VOICE, false) == true) {
+            intent.removeExtra(com.netav.safelauncher.service.FloatingMicService.EXTRA_TRIGGER_VOICE)
+            startVoiceInput()
+        }
+    }
+
     override fun onResume() {
         super.onResume()
         refreshNetworkStatus()

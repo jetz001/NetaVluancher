@@ -256,6 +256,19 @@ class SafeLauncherPrefs(context: Context) {
         get() = prefs.getString(KEY_WAKE_WORD_PHRASE, "เนต้าวี") ?: "เนต้าวี"
         set(value) = prefs.edit().putString(KEY_WAKE_WORD_PHRASE, value.trim().ifEmpty { "เนต้าวี" }).apply()
 
+    /** Opt-in draggable translucent floating mic button over other apps (Default: OFF). */
+    var floatingMicEnabled: Boolean
+        get() = prefs.getBoolean(KEY_FLOATING_MIC_ENABLED, false)
+        set(value) = prefs.edit().putBoolean(KEY_FLOATING_MIC_ENABLED, value).apply()
+
+    var floatingMicX: Int
+        get() = prefs.getInt(KEY_FLOATING_MIC_X, 24).coerceAtLeast(0)
+        set(value) = prefs.edit().putInt(KEY_FLOATING_MIC_X, value.coerceAtLeast(0)).apply()
+
+    var floatingMicY: Int
+        get() = prefs.getInt(KEY_FLOATING_MIC_Y, 420).coerceAtLeast(0)
+        set(value) = prefs.edit().putInt(KEY_FLOATING_MIC_Y, value.coerceAtLeast(0)).apply()
+
     fun getMaintenanceLastDone(itemId: String): Long =
         prefs.getLong("maint_done_$itemId", 0L)
 
@@ -356,6 +369,9 @@ class SafeLauncherPrefs(context: Context) {
         private const val KEY_API_KEY = "user_api_key"
         private const val KEY_WAKE_WORD_ENABLED = "wake_word_enabled"
         private const val KEY_WAKE_WORD_PHRASE = "wake_word_phrase"
+        private const val KEY_FLOATING_MIC_ENABLED = "floating_mic_enabled"
+        private const val KEY_FLOATING_MIC_X = "floating_mic_x"
+        private const val KEY_FLOATING_MIC_Y = "floating_mic_y"
         private const val KEY_MAINT_LOGS = "maint_expense_logs_json"
 
         fun clampDimPercent(percent: Int): Int = percent.coerceIn(0, MAX_EXTRA_DIM_PERCENT)

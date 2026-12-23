@@ -683,6 +683,10 @@ object SafeDialogs {
             setText(prefs.wakeWordPhrase)
             isSingleLine = true
         }
+        val chkFloatingMic = CheckBox(context).apply {
+            text = "ปุ่มไมค์ลอยจางๆ ทับแอปอื่น (ลากย้ายได้ • Default: OFF)"
+            isChecked = prefs.floatingMicEnabled
+        }
 
         container.addView(info)
         container.addView(edtBaseUrl)
@@ -691,6 +695,7 @@ object SafeDialogs {
         container.addView(edtKey)
         container.addView(chkWake)
         container.addView(edtWakePhrase)
+        container.addView(chkFloatingMic)
 
         AlertDialog.Builder(context, android.R.style.Theme_DeviceDefault_Dialog_Alert)
             .setTitle("ตั้งค่า API / Harness & Wake-Word")
@@ -710,8 +715,38 @@ object SafeDialogs {
                 }
                 prefs.wakeWordEnabled = chkWake.isChecked
                 prefs.wakeWordPhrase = edtWakePhrase.text.toString()
-                CrashLogger.info(context, "Saved local API/Wake settings (hasKey=${prefs.apiKey.isNotEmpty()}, wake=${prefs.wakeWordEnabled})")
-                Toast.makeText(context, "บันทึกแล้ว (${prefs.maskedApiKey()} | Wake=${if (prefs.wakeWordEnabled) "ON" else "OFF"})", Toast.LENGTH_SHORT).show()
+                prefs.floatingMicEnabled = chkFloatingMic.isChecked
+                if (chkFloatingMic.isChecked) {
+                    if (Settings.canDrawOverlays(context)) {
+                        try {
+                            val svc = android.content.Intent(context, com.netav.safelauncher.service.FloatingMicService::class.java)
+                            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+                                context.startForegroundService(svc)
+                            } else {
+                                context.startService(svc)
+                            }
+                        } catch (e: Exception) {
+                            CrashLogger.warn(context, "Start FloatingMicService failed", e)
+                        }
+                    } else {
+                        Toast.makeText(context, "กรุณาเปิดสิทธิ์ 'แสดงทับแอปอื่น' ให้ NetaV Launcher", Toast.LENGTH_LONG).show()
+                        try {
+                            val perm = android.content.Intent(
+                                Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                                android.net.Uri.parse("package:${context.packageName}")
+                            ).apply { addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK) }
+                            context.startActivity(perm)
+                        } catch (_: Exception) {
+                        }
+                    }
+                } else {
+                    try {
+                        context.stopService(android.content.Intent(context, com.netav.safelauncher.service.FloatingMicService::class.java))
+                    } catch (_: Exception) {
+                    }
+                }
+                CrashLogger.info(context, "Saved local API/Wake/Mic settings (hasKey=${prefs.apiKey.isNotEmpty()}, wake=${prefs.wakeWordEnabled}, mic=${prefs.floatingMicEnabled})")
+                Toast.makeText(context, "บันทึกแล้ว (${prefs.maskedApiKey()} | Mic=${if (prefs.floatingMicEnabled) "ON" else "OFF"})", Toast.LENGTH_SHORT).show()
             }
             .show()
     }
