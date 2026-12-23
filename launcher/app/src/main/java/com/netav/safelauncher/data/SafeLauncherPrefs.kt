@@ -303,6 +303,11 @@ class SafeLauncherPrefs(context: Context) {
         get() = prefs.getLong(KEY_LAST_RAIN_ALERT_MS, 0L)
         set(value) = prefs.edit().putLong(KEY_LAST_RAIN_ALERT_MS, value).apply()
 
+    /** Auto-start trip tracking when GPS fix arrives (Default: ON; quality filter drops < 0.3 km). */
+    var autoTripEnabled: Boolean
+        get() = prefs.getBoolean(KEY_AUTO_TRIP_ENABLED, true)
+        set(value) = prefs.edit().putBoolean(KEY_AUTO_TRIP_ENABLED, value).apply()
+
     /** Opt-in RAM-only LINE notification reader (Default: OFF for privacy). */
     var lineReaderEnabled: Boolean
         get() = prefs.getBoolean(KEY_LINE_READER_ENABLED, false)
@@ -420,6 +425,7 @@ class SafeLauncherPrefs(context: Context) {
         private const val KEY_RAIN_HEADLIGHT_ALERT_ENABLED = "rain_headlight_alert_enabled"
         private const val KEY_LAST_RAIN_ALERT_MS = "last_rain_alert_ms"
         private const val KEY_LINE_READER_ENABLED = "line_reader_enabled"
+        private const val KEY_AUTO_TRIP_ENABLED = "auto_trip_enabled"
         private const val KEY_MAINT_LOGS = "maint_expense_logs_json"
 
         fun clampDimPercent(percent: Int): Int = percent.coerceIn(0, MAX_EXTRA_DIM_PERCENT)

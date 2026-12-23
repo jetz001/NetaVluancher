@@ -514,6 +514,53 @@
             android:textSize="20sp" />
     </LinearLayout>
 
+    <!-- Auto-Trip Toggle -->
+    <LinearLayout
+        android:id="@+id/optSettingsAutoTrip"
+        android:layout_width="match_parent"
+        android:layout_height="54dp"
+        android:layout_marginBottom="7dp"
+        android:background="@drawable/bg_tile_slate"
+        android:clickable="true"
+        android:focusable="true"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingStart="14dp"
+        android:paddingEnd="14dp">
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:orientation="vertical">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="เริ่มทริปอัตโนมัติ (Auto-Trip)"
+                android:textColor="@color/ev_text_primary"
+                android:textSize="13sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="เปิดทริปทันทีเมื่อได้ GPS (ตัดทริปขยะ &lt; 0.3 กม.)"
+                android:textColor="@color/ev_text_muted"
+                android:textSize="11sp" />
+        </LinearLayout>
+
+        <TextView
+            android:id="@+id/txtAutoTripState"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:fontFamily="monospace"
+            android:text="ON"
+            android:textColor="@color/ev_emerald"
+            android:textSize="12sp"
+            android:textStyle="bold" />
+    </LinearLayout>
+
     <!-- Monthly EV Cost Summary Toggle -->
     <LinearLayout
         android:id="@+id/optSettingsMonthlyCost"

@@ -45,6 +45,7 @@ class MainActivity : AppCompatActivity() {
     private var usbGpsActiveFix: Boolean = false
     private lateinit var voiceRecorder: VoiceRecorderHelper
     private val liveTripTracker = com.netav.safelauncher.util.LiveTripTracker()
+    private var userStoppedTripThisSession: Boolean = false
     private var tripTickRunnable: Runnable? = null
     private var activeDashboardUpdater: (() -> Unit)? = null
 
@@ -137,8 +138,12 @@ class MainActivity : AppCompatActivity() {
         gpsHelper.start { snap ->
             lastGpsSnapshot = snap
             val loc = snap.lastLocation
-            if (liveTripTracker.isActive() && loc != null) {
-                liveTripTracker.addFix(loc.latitude, loc.longitude, loc.accuracy, snap.speedKmh)
+            if (loc != null) {
+                if (!liveTripTracker.isActive()) {
+                    maybeAutoStartTrip(loc.latitude, loc.longitude, loc.accuracy, snap.speedKmh, "GPS")
+                } else {
+                    liveTripTracker.addFix(loc.latitude, loc.longitude, loc.accuracy, snap.speedKmh)
+                }
             }
             if (loc != null) {
                 ReverseGeocoder.lookupPlaceThai(loc.latitude, loc.longitude) { place ->
@@ -189,7 +194,9 @@ class MainActivity : AppCompatActivity() {
                     overallStatus = HealthStatus.NORMAL,
                     verdictThai = u.statusText
                 )
-                if (liveTripTracker.isActive()) {
+                if (!liveTripTracker.isActive()) {
+                    maybeAutoStartTrip(uLoc.latitude, uLoc.longitude, uLoc.accuracy, uLoc.speed * 3.6f, "VK-162")
+                } else {
                     liveTripTracker.addFix(uLoc.latitude, uLoc.longitude, uLoc.accuracy, uLoc.speed * 3.6f)
                 }
                 speedGauge.update(uLoc.speed * 3.6f, HealthStatus.NORMAL)
@@ -477,14 +484,34 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private fun maybeAutoStartTrip(
+        lat: Double,
+        lon: Double,
+        accuracy: Float,
+        speedKmh: Float?,
+        sourceLabel: String
+    ) {
+        if (!prefs.autoTripEnabled || userStoppedTripThisSession || liveTripTracker.isActive()) return
+        liveTripTracker.start()
+        liveTripTracker.addFix(lat, lon, accuracy, speedKmh)
+        runOnUiThread {
+            startTripTicker()
+            refreshTripUi()
+            CrashLogger.info(this, "Auto-Trip started via $sourceLabel")
+            Toast.makeText(this, "🚗 เริ่มบันทึกทริปอัตโนมัติแล้ว ($sourceLabel)", Toast.LENGTH_SHORT).show()
+        }
+    }
+
     private fun onTripToggleClicked() {
         if (!liveTripTracker.isActive()) {
+            userStoppedTripThisSession = false
             liveTripTracker.start()
             startTripTicker()
             refreshTripUi()
             CrashLogger.info(this, "Live trip started")
             Toast.makeText(this, "เริ่มจับระยะทางแล้ว", Toast.LENGTH_SHORT).show()
         } else {
+            userStoppedTripThisSession = true
             val finished = liveTripTracker.stop()
             stopTripTicker()
             refreshTripUi()
@@ -1038,6 +1065,12 @@ class MainActivity : AppCompatActivity() {
             com.netav.safelauncher.service.MediaSessionListenerService.lineReaderEnabled = on
             if (!on) com.netav.safelauncher.service.MediaSessionListenerService.clearLineMessages()
         }
+        bindToggle(
+            R.id.optSettingsAutoTrip,
+            R.id.txtAutoTripState,
+            { prefs.autoTripEnabled },
+            { prefs.autoTripEnabled = it }
+        )
         bindToggle(
             R.id.optSettingsMonthlyCost,
             R.id.txtMonthlyCostState,
