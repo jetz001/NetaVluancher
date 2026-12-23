@@ -230,6 +230,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        refreshApps()
         refreshNetworkStatus()
         refreshBatterySummary()
         refreshHeroEfficiency()
@@ -238,8 +239,8 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onStop() {
-        usbGpsClient.stop()
         gpsHelper.stop()
+        // Keep usbGpsClient alive in background so Organic Maps / Waze continue receiving VK-162 Mock Location!
         super.onStop()
     }
 
@@ -300,12 +301,22 @@ class MainActivity : AppCompatActivity() {
 
     private fun setupActions() {
         speedGauge.setOnClickListener {
-            SafeDialogs.showGpsCheckDialog(this, gpsHelper, repo) {
+            SafeDialogs.showGpsCheckDialog(
+                this,
+                gpsHelper,
+                repo,
+                usbOverrideSnapshot = if (usbGpsActiveFix) lastGpsSnapshot else null
+            ) {
                 requestLocationPermissionIfNeeded()
             }
         }
         txtLiveLocation.setOnClickListener {
-            SafeDialogs.showGpsCheckDialog(this, gpsHelper, repo) {
+            SafeDialogs.showGpsCheckDialog(
+                this,
+                gpsHelper,
+                repo,
+                usbOverrideSnapshot = if (usbGpsActiveFix) lastGpsSnapshot else null
+            ) {
                 requestLocationPermissionIfNeeded()
             }
         }
@@ -1654,6 +1665,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onDestroy() {
+        usbGpsClient.stop()
         com.netav.safelauncher.util.TtsPlayerHelper.stop()
         super.onDestroy()
     }

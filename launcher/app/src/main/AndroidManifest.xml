@@ -4,6 +4,10 @@
     <!-- Optional GPS speed & real GPS checker only; app degrades gracefully if denied or missing -->
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-permission
+        android:name="android.permission.ACCESS_MOCK_LOCATION"
+        tools:ignore="MockLocation"
+        xmlns:tools="http://schemas.android.com/tools" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
     <!-- Optional internet access for user-configured API / Harness endpoint after install -->

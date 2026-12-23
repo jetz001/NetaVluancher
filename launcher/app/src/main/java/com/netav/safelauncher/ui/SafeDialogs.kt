@@ -545,6 +545,7 @@ object SafeDialogs {
         context: Context,
         gpsHelper: GpsSpeedHelper,
         repo: AppRepository,
+        usbOverrideSnapshot: GpsSnapshot? = null,
         onRequestPermission: () -> Unit
     ) {
         val view = LayoutInflater.from(context).inflate(R.layout.dialog_gps_check, null)
@@ -552,15 +553,17 @@ object SafeDialogs {
         val txtDetails = view.findViewById<TextView>(R.id.txtGpsDetails)
         val btnPerm = view.findViewById<Button>(R.id.btnRequestGpsPerm)
         val btnSettings = view.findViewById<Button>(R.id.btnOpenLocationSettings)
+        val btnClose = view.findViewById<Button>(R.id.btnCloseGpsDialog)
 
-        fun render(s: GpsSnapshot) {
-            val icon = when (s.overallStatus) {
-                HealthStatus.NORMAL -> "🟢"
-                HealthStatus.WATCH -> "🟡"
-                HealthStatus.LOW -> "🔴"
-                HealthStatus.UNKNOWN -> "⚪"
+        fun render(s: GpsSnapshot, isUsb: Boolean) {
+            val dotColor = when (s.overallStatus) {
+                HealthStatus.NORMAL -> "#30D158"
+                HealthStatus.WATCH -> "#FF9F0A"
+                HealthStatus.LOW -> "#FF453A"
+                HealthStatus.UNKNOWN -> "#8B949E"
             }
-            txtVerdict.text = "$icon ${s.verdictThai}"
+            txtVerdict.text = "● ${s.verdictThai}"
+            txtVerdict.setTextColor(android.graphics.Color.parseColor(dotColor))
             val locText = s.lastLocation?.let {
                 String.format(
                     Locale.US,
@@ -575,27 +578,30 @@ object SafeDialogs {
             } ?: "Lat/Lon : ยังไม่มีพิกัด"
 
             txtDetails.text = buildString {
-                appendLine("Permission      : ${if (s.permissionGranted) "Granted" else "Denied"}")
+                appendLine("Source          : ${if (isUsb) "VK-162 USB GPS (1546:01a7)" else "Internal LocationManager"}")
+                appendLine("Permission      : ${if (s.permissionGranted || isUsb) "Granted" else "Denied"}")
                 appendLine("GPS_PROVIDER    : ${if (s.gpsProviderPresent) if (s.gpsProviderEnabled) "Present (ON)" else "Present (OFF)" else "Missing"}")
                 appendLine("NETWORK_PROVIDER: ${if (s.networkProviderPresent) if (s.networkProviderEnabled) "Present (ON)" else "Present (OFF)" else "Missing"}")
-                appendLine("PASSIVE_PROVIDER: ${if (s.passiveProviderPresent) "Present" else "Missing"}")
-                appendLine("Satellites      : visible=${s.satellitesVisible}, used=${s.satellitesUsed}, cn0=${String.format(Locale.US, "%.1f", s.avgCn0DbHz)} dB-Hz")
+                appendLine("Satellites      : used=${s.satellitesUsed}${if (!isUsb) ", visible=${s.satellitesVisible}" else ""}")
                 append(locText)
             }
         }
 
-        val snap = gpsHelper.snapshot()
-        render(snap)
-        CrashLogger.info(context, "GPS Check: ${snap.verdictThai}")
+        val isUsb = usbOverrideSnapshot?.lastLocation != null
+        val snap = if (isUsb) usbOverrideSnapshot!! else gpsHelper.snapshot()
+        render(snap, isUsb)
+        CrashLogger.info(context, "GPS Check (${if (isUsb) "USB" else "Internal"}): ${snap.verdictThai}")
+
+        val dialog = AlertDialog.Builder(context)
+            .setView(view)
+            .create()
+        dialog.window?.setBackgroundDrawableResource(android.R.color.transparent)
 
         btnPerm.setOnClickListener { onRequestPermission() }
         btnSettings.setOnClickListener { repo.safeOpenSettings(context, Settings.ACTION_LOCATION_SOURCE_SETTINGS) }
+        btnClose.setOnClickListener { dialog.dismiss() }
 
-        AlertDialog.Builder(context, android.R.style.Theme_DeviceDefault_Dialog_Alert)
-            .setTitle("ตัวเช็ค GPS ในจอรถจริง")
-            .setView(view)
-            .setPositiveButton("ปิด", null)
-            .show()
+        dialog.show()
     }
 
     fun showLogsDialog(context: Context, prefs: SafeLauncherPrefs? = null) {

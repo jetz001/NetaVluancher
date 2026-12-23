@@ -11,10 +11,14 @@ import android.hardware.usb.UsbDeviceConnection
 import android.hardware.usb.UsbEndpoint
 import android.hardware.usb.UsbInterface
 import android.hardware.usb.UsbManager
+import android.location.Criteria
 import android.location.Location
+import android.location.LocationManager
+import android.location.LocationProvider
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.util.concurrent.atomic.AtomicBoolean
@@ -37,8 +41,11 @@ class UsbGpsClient(context: Context) {
 
     private val appContext = context.applicationContext
     private val usbManager = appContext.getSystemService(Context.USB_SERVICE) as? UsbManager
+    private val locationManager = appContext.getSystemService(Context.LOCATION_SERVICE) as? LocationManager
     private val mainHandler = Handler(Looper.getMainLooper())
     private val running = AtomicBoolean(false)
+    private var mockProviderRegistered = false
+    private var mockAllowed = true
 
     private var callback: ((UsbGpsUpdate) -> Unit)? = null
     private var receiverRegistered = false
@@ -291,9 +298,11 @@ class UsbGpsClient(context: Context) {
                 latitude = fix.latitude
                 longitude = fix.longitude
                 time = System.currentTimeMillis()
+                elapsedRealtimeNanos = SystemClock.elapsedRealtimeNanos()
                 accuracy = ((lastHdop ?: 1.5f) * 5f).coerceIn(3f, 50f)
                 lastSpeedKmh?.let { speed = it / 3.6f }
             }
+            pushMockLocation(loc)
             postUpdate(
                 UsbGpsUpdate(
                     connected = true,
@@ -301,7 +310,7 @@ class UsbGpsClient(context: Context) {
                     deviceName = deviceName,
                     location = loc,
                     satellites = lastSats,
-                    statusText = "VK-162 ล็อกแล้ว ($lastSats ดวง)",
+                    statusText = "VK-162 ล็อกแล้ว ($lastSats ดวง)${if (mockProviderRegistered) " · Bridge ON" else ""}",
                     lastRawSentence = sentence
                 )
             )
@@ -319,8 +328,78 @@ class UsbGpsClient(context: Context) {
         }
     }
 
+    private fun ensureMockProvider(): Boolean {
+        if (!mockAllowed) return false
+        if (mockProviderRegistered) return true
+        val lm = locationManager ?: return false
+        return try {
+            try {
+                lm.removeTestProvider(LocationManager.GPS_PROVIDER)
+            } catch (_: Exception) {
+            }
+            @Suppress("DEPRECATION")
+            lm.addTestProvider(
+                LocationManager.GPS_PROVIDER,
+                false, // requiresNetwork
+                false, // requiresSatellite
+                false, // requiresCell
+                false, // hasMonetaryCost
+                true,  // supportsAltitude
+                true,  // supportsSpeed
+                true,  // supportsBearing
+                Criteria.POWER_LOW,
+                Criteria.ACCURACY_FINE
+            )
+            lm.setTestProviderEnabled(LocationManager.GPS_PROVIDER, true)
+            lm.setTestProviderStatus(
+                LocationManager.GPS_PROVIDER,
+                LocationProvider.AVAILABLE,
+                null,
+                System.currentTimeMillis()
+            )
+            mockProviderRegistered = true
+            true
+        } catch (_: SecurityException) {
+            mockAllowed = false
+            false
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    private fun pushMockLocation(source: Location) {
+        if (!ensureMockProvider()) return
+        val lm = locationManager ?: return
+        try {
+            val mock = Location(LocationManager.GPS_PROVIDER).apply {
+                latitude = source.latitude
+                longitude = source.longitude
+                accuracy = source.accuracy
+                time = System.currentTimeMillis()
+                elapsedRealtimeNanos = SystemClock.elapsedRealtimeNanos()
+                if (source.hasSpeed()) speed = source.speed
+                altitude = 0.0
+            }
+            lm.setTestProviderLocation(LocationManager.GPS_PROVIDER, mock)
+        } catch (_: SecurityException) {
+            mockAllowed = false
+            mockProviderRegistered = false
+        } catch (_: Exception) {
+        }
+    }
+
+    private fun removeMockProvider() {
+        if (!mockProviderRegistered) return
+        try {
+            locationManager?.removeTestProvider(LocationManager.GPS_PROVIDER)
+        } catch (_: Exception) {
+        }
+        mockProviderRegistered = false
+    }
+
     private fun closeConnection() {
         running.set(false)
+        removeMockProvider()
         val conn = connection
         connection = null
         claimedInterfaces.forEach {
