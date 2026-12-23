@@ -360,9 +360,13 @@ def make_handler(token: str | None, device: str | None):
                     self._send_json(200, resp_payload)
                     return
                 try:
-                    result = llm_fallback.call_voice_with_fallback(
+                    result = llm_fallback.run_voice_agent(
                         audio_b64,
                         mime_type,
+                        mcp_tools=srv.TOOLS,
+                        dispatch=srv.DISPATCH,
+                        local_router_fn=route_prompt,
+                        device=getattr(self.server, "adb_device", DEFAULT_DEVICE),
                         gemini_keys=gem_keys,
                         gemini_models=gem_models,
                         nvidia_api_key=nv_key,

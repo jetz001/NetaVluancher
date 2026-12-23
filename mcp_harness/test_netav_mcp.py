@@ -249,5 +249,33 @@ class NetaVMcpHarnessTest(unittest.TestCase):
             self.assertIn("NVIDIA Qwen", res["reply"])
 
 
+    def test_run_voice_agent_completes_location_chain(self) -> None:
+        calls: list[str] = []
+
+        def fake_post(url: str, payload: dict, headers: dict, timeout: int) -> dict:
+            return {"candidates": [{"content": {"parts": [{"text": "ตอนนี้ฉันอยู่ที่ไหน"}]}}]}
+
+        def fake_fix(device: str | None = None) -> dict:
+            calls.append("get_live_gps_fix")
+            return {"status": "ok", "latitude": 13.7563, "longitude": 100.5018, "speed_kmh": 42.0}
+
+        def fake_geo(latitude: float, longitude: float) -> dict:
+            calls.append("reverse_geocode_location")
+            return {"status": "ok", "place": "ต.ตัวอย่าง อ.เมือง จ.กรุงเทพฯ"}
+
+        res = llm_fallback.run_voice_agent(
+            audio_base64="AAAA",
+            mime_type="audio/mp4",
+            mcp_tools=srv.TOOLS,
+            dispatch={"get_live_gps_fix": fake_fix, "reverse_geocode_location": fake_geo},
+            gemini_keys=["fake-key"],
+            post_fn=fake_post,
+        )
+        self.assertEqual(calls, ["get_live_gps_fix", "reverse_geocode_location"])
+        self.assertEqual(res["tool"], "reverse_geocode_location")
+        self.assertIn("ต.ตัวอย่าง อ.เมือง จ.กรุงเทพฯ", res["reply"])
+        self.assertIn("42 km/h", res["reply"])
+
+
 if __name__ == "__main__":
     unittest.main()

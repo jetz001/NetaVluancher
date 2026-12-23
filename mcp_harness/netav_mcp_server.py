@@ -101,6 +101,43 @@ def check_headunit_display(device: str | None = None) -> dict[str, Any]:
     }
 
 
+def get_live_gps_fix(device: str | None = None) -> dict[str, Any]:
+    """Read live VK-162 GPS fix (lat, lon, speed, bearing, accuracy) from Android dumpsys location (Read-Only)."""
+    devs = [device] if device else connected_devices()
+    if not devs:
+        return {"status": "not_connected", "message": "No ADB device connected."}
+    target = devs[0]
+    code, out, err = run_adb(["-s", target, "shell", "dumpsys", "location"], timeout=10)
+    if code != 0:
+        return {"status": "error", "device": target, "error": err or out}
+    # Prefer live MockProviders.gps (VK-162 bridge) over stale Last Known Locations
+    section = out.split("Mock Providers:", 1)[1] if "Mock Providers:" in out else out
+    m = re.search(
+        r"Location\[gps\s+([-\d.]+),([-\d.]+)(?:\s+hAcc=([\d.]+))?.*?vel=([\d.]+)(?:\s+bear=([\d.]+))?",
+        section,
+        re.IGNORECASE | re.DOTALL,
+    )
+    if not m:
+        m = re.search(r"Location\[gps\s+([-\d.]+),([-\d.]+)", out, re.IGNORECASE)
+    if not m:
+        return {"status": "no_fix", "device": target, "message": "ไม่พบพิกัดจาก VK-162"}
+    lat = float(m.group(1))
+    lon = float(m.group(2))
+    h_acc = float(m.group(3)) if m.lastindex and m.lastindex >= 3 and m.group(3) else None
+    vel_ms = float(m.group(4)) if m.lastindex and m.lastindex >= 4 and m.group(4) else None
+    bearing = float(m.group(5)) if m.lastindex and m.lastindex >= 5 and m.group(5) else None
+    return {
+        "status": "ok",
+        "device": target,
+        "latitude": lat,
+        "longitude": lon,
+        "accuracy_m": h_acc,
+        "speed_kmh": round(vel_ms * 3.6, 1) if vel_ms is not None else None,
+        "bearing_deg": round(bearing, 1) if bearing is not None else None,
+        "source": "vk162_mock_bridge" if "Mock Providers:" in out else "location_manager",
+    }
+
+
 def check_gps_status(device: str | None = None) -> dict[str, Any]:
     devs = [device] if device else connected_devices()
     if not devs:
@@ -610,6 +647,14 @@ TOOLS = [
         },
     },
     {
+        "name": "get_live_gps_fix",
+        "description": "Read the live VK-162 GPS coordinates (lat, lon, speed_kmh, bearing_deg, accuracy_m) from the connected Neta V head unit (Read-Only).",
+        "inputSchema": {
+            "type": "object",
+            "properties": {"device": {"type": "string", "description": "Optional ADB serial or IP:port"}},
+        },
+    },
+    {
         "name": "run_full_vehicle_check",
         "description": "Run all read-only ADB diagnostic checks (display, GPS, apps, launcher health) at once.",
         "inputSchema": {
@@ -632,6 +677,7 @@ DISPATCH = {
     "get_weather_forecast": get_weather_forecast,
     "check_floating_mic_status": check_floating_mic_status,
     "set_floating_mic_overlay": set_floating_mic_overlay,
+    "get_live_gps_fix": get_live_gps_fix,
     "run_full_vehicle_check": run_full_vehicle_check,
 }
 

@@ -409,6 +409,173 @@ def call_voice_with_fallback(
     raise RuntimeError("; ".join(errors) if errors else "No voice API keys configured on Hub")
 
 
+def transcribe_voice_to_text(
+    audio_base64: str,
+    mime_type: str,
+    gemini_keys: list[str] | None = None,
+    gemini_models: list[str] | None = None,
+    nvidia_api_key: str | None = None,
+    post_fn: Callable[..., dict[str, Any]] = _http_post_json,
+) -> tuple[str, str]:
+    """Step 1 of Voice Agent: transcribe Thai audio and review typos -> clean text transcript."""
+    prompt = (
+        "ถอดเสียงภาษาไทยนี้เป็นข้อความประโยคเดียวเท่านั้น พร้อมแก้คำผิดจากบริบทการขับรถ "
+        "(ห้ามตอบคำถาม ห้ามใส่คำอธิบาย ห้ามบอกว่ากำลังหาตำแหน่ง)"
+    )
+    raw_keys = gemini_keys if gemini_keys is not None else [
+        k.strip()
+        for k in (os.environ.get("GEMINI_API_KEYS") or os.environ.get("GEMINI_API_KEY", "")).split(",")
+        if k.strip()
+    ]
+    models = gemini_models if gemini_models is not None else list(DEFAULT_GEMINI_AUDIO_MODELS)
+    nv_key = (nvidia_api_key if nvidia_api_key is not None else os.environ.get("NVIDIA_API_KEY", "")).strip()
+
+    errors: list[str] = []
+    for key in raw_keys:
+        for model in models:
+            try:
+                url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={key}"
+                payload = {
+                    "contents": [
+                        {
+                            "role": "user",
+                            "parts": [
+                                {"text": prompt},
+                                {"inlineData": {"mimeType": mime_type or "audio/mp4", "data": audio_base64}},
+                            ],
+                        }
+                    ],
+                    "generationConfig": {"temperature": 0.0, "maxOutputTokens": 128},
+                }
+                resp = post_fn(url, payload, {"Content-Type": "application/json"}, 10)
+                parts = resp["candidates"][0]["content"]["parts"]
+                text = "".join(p.get("text", "") for p in parts).strip().strip('"\' ')
+                if text:
+                    return (text, f"gemini-stt:{model}")
+            except Exception as exc:
+                errors.append(f"gemini-stt:{model}: {exc}")
+
+    if nv_key:
+        try:
+            res = call_nvidia_omni_audio(audio_base64, mime_type, nv_key, post_fn=post_fn)
+            return (res["reply"].strip(), res["provider"])
+        except Exception as exc:
+            errors.append(f"nvidia-stt: {exc}")
+
+    raise RuntimeError("; ".join(errors) if errors else "No voice STT API keys configured on Hub")
+
+
+def run_voice_agent(
+    audio_base64: str,
+    mime_type: str,
+    mcp_tools: list[dict[str, Any]],
+    dispatch: dict[str, Callable[..., Any]],
+    local_router_fn: Callable[[str, str | None], tuple[str, str, dict[str, Any]]] | None = None,
+    device: str | None = None,
+    gemini_keys: list[str] | None = None,
+    gemini_models: list[str] | None = None,
+    nvidia_api_key: str | None = None,
+    post_fn: Callable[..., dict[str, Any]] = _http_post_json,
+) -> dict[str, Any]:
+    """
+    True multi-step Read-Only Voice Agent:
+      1. Transcribe & review Thai audio -> clean command text.
+      2. Execute multi-step MCP tools (e.g. get_live_gps_fix -> reverse_geocode_location / get_weather_forecast)
+         OR emit direct navigation/media action so the job actually finishes end-to-end.
+    """
+    transcript, stt_provider = transcribe_voice_to_text(
+        audio_base64,
+        mime_type,
+        gemini_keys=gemini_keys,
+        gemini_models=gemini_models,
+        nvidia_api_key=nvidia_api_key,
+        post_fn=post_fn,
+    )
+    q = transcript.strip()
+    steps: list[str] = [f"stt:{stt_provider} -> {q}"]
+
+    # Fast-path 1: Direct saved-pin / destination navigation
+    nav_triggers = ("กลับบ้าน", "ไปบ้าน", "ไปคอนโด", "นำทางไป", "เปิดเส้นทางไป", "ไปที่")
+    if any(k in q for k in nav_triggers):
+        if "กลับบ้าน" in q or "ไปบ้าน" in q:
+            dest = "กลับบ้าน"
+        else:
+            dest = q
+            for kw in ("เปิดแผนที่แล้วนำทางไป", "เปิดแผนที่ไป", "นำทางไป", "เปิดเส้นทางไป", "ไปที่"):
+                if kw in dest:
+                    dest = dest.split(kw, 1)[1].strip()
+        steps.append(f"action:navigate -> {dest}")
+        return {
+            "provider": f"agent:{stt_provider}",
+            "tool": "navigate_to",
+            "reply": f"นำทางไป: {dest}",
+            "data": {"transcript": q, "destination": dest, "steps": steps},
+        }
+
+    # Fast-path 2: Live "Where am I?" (get_live_gps_fix -> reverse_geocode_location)
+    if any(k in q for k in ("อยู่ที่ไหน", "อยู่ตรงไหน", "ตำแหน่ง", "พิกัด")):
+        fix_fn = dispatch.get("get_live_gps_fix")
+        geo_fn = dispatch.get("reverse_geocode_location")
+        if fix_fn and geo_fn:
+            fix = fix_fn(device=device) if device else fix_fn()
+            steps.append(f"tool:get_live_gps_fix -> {fix.get('status')}")
+            if fix.get("status") == "ok":
+                geo = geo_fn(latitude=fix["latitude"], longitude=fix["longitude"])
+                steps.append(f"tool:reverse_geocode_location -> {geo.get('place', geo.get('status'))}")
+                place = geo.get("place") or f"{fix['latitude']:.5f}, {fix['longitude']:.5f}"
+                spd = fix.get("speed_kmh")
+                spd_txt = f" • {spd:.0f} km/h" if spd is not None else ""
+                return {
+                    "provider": f"agent:{stt_provider}+mcp",
+                    "tool": "reverse_geocode_location",
+                    "reply": f"ตอนนี้คุณอยู่ {place}{spd_txt}",
+                    "data": {"transcript": q, "fix": fix, "geo": geo, "steps": steps},
+                }
+
+    # Fast-path 3: Live Weather (get_live_gps_fix -> get_weather_forecast)
+    if any(k in q for k in ("ฝน", "อากาศ", "อุณหภูมิ", "ร้อนไหม", "หนาวไหม")):
+        fix_fn = dispatch.get("get_live_gps_fix")
+        wx_fn = dispatch.get("get_weather_forecast")
+        if fix_fn and wx_fn:
+            fix = fix_fn(device=device) if device else fix_fn()
+            steps.append(f"tool:get_live_gps_fix -> {fix.get('status')}")
+            if fix.get("status") == "ok":
+                wx = wx_fn(latitude=fix["latitude"], longitude=fix["longitude"])
+                steps.append(f"tool:get_weather_forecast -> {wx.get('status')}")
+                if wx.get("status") == "ok":
+                    temp = wx.get("temperature_c")
+                    rain = wx.get("precipitation_probability")
+                    rain_txt = f" โอกาสฝน {rain}%" if rain is not None else ""
+                    summary = wx.get("summary") or ""
+                    return {
+                        "provider": f"agent:{stt_provider}+mcp",
+                        "tool": "get_weather_forecast",
+                        "reply": f"อากาศตอนนี้ {temp}°C {summary}{rain_txt}".strip(),
+                        "data": {"transcript": q, "fix": fix, "weather": wx, "steps": steps},
+                    }
+
+    # General agent loop: resolve through 3-tier LLM + MCP tool calling
+    router_fn = local_router_fn or (lambda p, _d: ("local_fallback", p, {}))
+    resolved = resolve_with_fallback(
+        prompt=q,
+        mcp_tools=mcp_tools,
+        dispatch=dispatch,
+        local_router_fn=router_fn,
+        device=device,
+        post_fn=post_fn,
+    )
+    steps.append(f"resolve:{resolved.get('provider')}/{resolved.get('tool')}")
+    data = dict(resolved.get("data") or {})
+    data["transcript"] = q
+    data["steps"] = steps
+    return {
+        "provider": f"agent:{resolved.get('provider')}",
+        "tool": resolved.get("tool", "llm_direct"),
+        "reply": resolved.get("reply", q),
+        "data": data,
+    }
+
+
 def resolve_with_fallback(
     prompt: str,
     mcp_tools: list[dict[str, Any]],

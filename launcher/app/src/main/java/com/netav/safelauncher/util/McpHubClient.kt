@@ -121,7 +121,7 @@ object McpHubClient {
                     conn = (URL(targetUrl).openConnection() as HttpURLConnection).apply {
                         requestMethod = "POST"
                         connectTimeout = 6000
-                        readTimeout = 20000
+                        readTimeout = 35000
                         doOutput = true
                         setRequestProperty("Content-Type", "application/json; charset=UTF-8")
                         if (apiKey.isNotBlank()) {
