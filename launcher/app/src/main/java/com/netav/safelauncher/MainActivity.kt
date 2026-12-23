@@ -1136,7 +1136,7 @@ class MainActivity : AppCompatActivity() {
             VoiceAction.OPEN_CARPLAY -> findViewById<View>(R.id.btnCarPlay).performClick()
             VoiceAction.OPEN_STOCK_HOME -> repo.safeOpenStockHome(this)
             VoiceAction.OPEN_YOUTUBE -> repo.safeOpenUrl(this, "https://www.youtube.com")
-            VoiceAction.OPEN_BROWSER -> repo.safeOpenUrl(this, "https://www.google.com")
+            VoiceAction.OPEN_BROWSER -> repo.safeOpenBrowser(this, "https://www.google.com", allApps)
             VoiceAction.OPEN_MAINTENANCE -> SafeDialogs.showMaintenanceDialog(this, prefs)
             VoiceAction.OPEN_CHARGER -> {
                 val pkg = repo.detectChargerPackage(allApps)

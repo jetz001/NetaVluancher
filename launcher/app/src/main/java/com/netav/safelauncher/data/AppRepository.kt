@@ -104,6 +104,26 @@ class AppRepository(private val context: Context) {
     fun detectChargerPackage(allApps: List<AppInfo>): String? =
         findFirstInstalled(CHARGER_CANDIDATES, allApps)
 
+    fun detectBrowserPackage(allApps: List<AppInfo>): String? =
+        findFirstInstalled(BROWSER_CANDIDATES, allApps)
+
+    fun safeOpenBrowser(hostContext: Context, url: String = "https://www.google.com", allApps: List<AppInfo> = emptyList()) {
+        val pkg = detectBrowserPackage(allApps)
+        if (pkg != null) {
+            try {
+                val intent = Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url)).apply {
+                    setPackage(pkg)
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
+                hostContext.startActivity(intent)
+                CrashLogger.info(appContext, "Opened browser $pkg -> $url")
+                return
+            } catch (_: Exception) {
+            }
+        }
+        safeOpenUrl(hostContext, url)
+    }
+
     fun safeOpenWazeNavigation(hostContext: Context, query: String) {
         val encoded = android.net.Uri.encode(query.trim())
         val deepLink = "waze://?q=$encoded&navigate=yes"
@@ -275,6 +295,13 @@ class AppRepository(private val context: Context) {
             "pugev",
             "com.plugshare.android",
             "plugshare"
+        )
+
+        val BROWSER_CANDIDATES = listOf(
+            "com.brave.browser",
+            "com.kiwibrowser.browser",
+            "org.mozilla.firefox",
+            "com.android.chrome"
         )
     }
 }

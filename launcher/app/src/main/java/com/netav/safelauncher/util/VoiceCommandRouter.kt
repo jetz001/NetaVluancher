@@ -29,7 +29,7 @@ object VoiceCommandRouter {
             listOf("แผนที่", "นำทาง", "maps", "map").any { t.contains(it) } -> VoiceAction.OPEN_MAPS
             listOf("ไวไฟ", "เน็ต", "wifi", "hotspot").any { t.contains(it) } -> VoiceAction.OPEN_WIFI
             listOf("ยูทูป", "youtube", "ยูทูบ").any { t.contains(it) } -> VoiceAction.OPEN_YOUTUBE
-            listOf("เบราว์เซอร์", "เบราเซอร์", "เว็บ", "chrome", "browser").any { t.contains(it) } -> VoiceAction.OPEN_BROWSER
+            listOf("เบราว์เซอร์", "เบราเซอร์", "เบรฟ", "brave", "กีวี", "kiwi", "เว็บ", "chrome", "browser").any { t.contains(it) } -> VoiceAction.OPEN_BROWSER
             listOf("ดูแลรถ", "เช็คระยะ", "สลับยาง", "กรองแอร์", "maintenance").any { t.contains(it) } -> VoiceAction.OPEN_MAINTENANCE
             listOf("ตู้ชาร์จ", "สถานีชาร์จ", "หาตู้", "จุดชาร์จ", "pugev", "plugshare", "charger").any { t.contains(it) } -> VoiceAction.OPEN_CHARGER
             listOf("แบต", "เซลล์", "bcu", "soh", "battery").any { t.contains(it) } -> VoiceAction.OPEN_BATTERY
