@@ -80,7 +80,7 @@
                 android:layout_marginTop="6dp"
                 android:gravity="center"
                 android:maxLines="2"
-                android:text="สุขภาพแบต"
+                android:text="สุขภาพรถ/แบต"
                 android:textColor="@color/ev_text_primary"
                 android:textSize="12sp" />
         </LinearLayout>
@@ -88,38 +88,9 @@
         <LinearLayout
             android:id="@+id/btnAppsVehicleHealthIcon"
             android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:clickable="true"
-            android:focusable="true"
-            android:gravity="center_horizontal"
-            android:orientation="vertical"
-            android:padding="10dp">
-
-            <FrameLayout
-                android:layout_width="48dp"
-                android:layout_height="48dp"
-                android:background="@drawable/bg_tile_slate">
-
-                <ImageView
-                    android:layout_width="24dp"
-                    android:layout_height="24dp"
-                    android:layout_gravity="center"
-                    android:src="@drawable/ic_gauge_lucide"
-                    android:tint="@color/ev_cyan"
-                    android:contentDescription="Vehicle Health" />
-            </FrameLayout>
-
-            <TextView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="6dp"
-                android:gravity="center"
-                android:maxLines="2"
-                android:text="สุขภาพรถ"
-                android:textColor="@color/ev_text_primary"
-                android:textSize="12sp" />
-        </LinearLayout>
+            android:layout_height="0dp"
+            android:visibility="gone"
+            android:orientation="vertical" />
 
         <LinearLayout
             android:id="@+id/btnAppsSystemSettingsIcon"

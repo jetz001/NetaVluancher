@@ -203,7 +203,8 @@ class NetaVDatabaseHelper(context: Context) :
         record: BatteryHealthRecord,
         source: String = "manual",
         cellsJson: String? = null,
-        isSample: Boolean = false
+        isSample: Boolean = false,
+        hvPackVoltage: Double? = null
     ): Long {
         val values = ContentValues().apply {
             put("ts", record.timestampMs)
@@ -211,6 +212,7 @@ class NetaVDatabaseHelper(context: Context) :
             if (record.aux12vVoltage != null) put("aux_12v_v", record.aux12vVoltage) else putNull("aux_12v_v")
             put("is_ready_or_charging", if (record.isReadyOrCharging) 1 else 0)
             if (record.hvSohPercent != null) put("hv_soh_pct", record.hvSohPercent) else putNull("hv_soh_pct")
+            if (hvPackVoltage != null) put("hv_pack_v", hvPackVoltage) else putNull("hv_pack_v")
             if (record.hvDeltaMv != null) put("delta_mv", record.hvDeltaMv) else putNull("delta_mv")
             if (record.hvTempC != null) put("hv_temp_max_c", record.hvTempC) else putNull("hv_temp_max_c")
             if (record.bcuLatencyMs != null) put("bcu_latency_ms", record.bcuLatencyMs) else putNull("bcu_latency_ms")

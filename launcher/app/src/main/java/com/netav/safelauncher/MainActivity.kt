@@ -44,6 +44,7 @@ class MainActivity : AppCompatActivity() {
     private var usbGpsActiveFix: Boolean = false
     private lateinit var voiceRecorder: VoiceRecorderHelper
     private val liveTripTracker = com.netav.safelauncher.util.LiveTripTracker()
+    private var tripStartSocPercent: Int? = null
     private var userStoppedTripThisSession: Boolean = false
     private var tripTickRunnable: Runnable? = null
     private var activeDashboardUpdater: (() -> Unit)? = null
@@ -586,6 +587,38 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private fun findPairedObdDevice(client: com.netav.safelauncher.obd.Elm327BluetoothClient): android.bluetooth.BluetoothDevice? {
+        val paired = try {
+            client.listPairedDevices()
+        } catch (_: Exception) {
+            emptyList()
+        }
+        return paired.firstOrNull {
+            val n = (it.name ?: "").uppercase()
+            n.contains("OBD") || n.contains("ELM") || n.contains("VGATE") ||
+                n.contains("VLINK") || n.contains("V-LINK") || n.contains("ICAR")
+        }
+    }
+
+    private fun captureTripStartSocFromObd() {
+        tripStartSocPercent = null
+        val elmClient = com.netav.safelauncher.obd.Elm327BluetoothClient(this)
+        val obdTarget = findPairedObdDevice(elmClient)
+        if (obdTarget == null) {
+            elmClient.release()
+            return
+        }
+        elmClient.readSnapshotOnce(obdTarget.address) { snap ->
+            runOnUiThread {
+                if (snap.connected && snap.hvSocPercent != null) {
+                    tripStartSocPercent = snap.hvSocPercent
+                    CrashLogger.info(this, "Auto-Trip start SOC=${snap.hvSocPercent}% (22F015)")
+                }
+                elmClient.release()
+            }
+        }
+    }
+
     private fun maybeAutoStartTrip(
         lat: Double,
         lon: Double,
@@ -597,6 +630,7 @@ class MainActivity : AppCompatActivity() {
         liveTripTracker.start()
         liveTripTracker.addFix(lat, lon, accuracy, speedKmh)
         runOnUiThread {
+            captureTripStartSocFromObd()
             startTripTicker()
             refreshTripUi()
             CrashLogger.info(this, "Auto-Trip started via $sourceLabel")
@@ -608,6 +642,7 @@ class MainActivity : AppCompatActivity() {
         if (!liveTripTracker.isActive()) {
             userStoppedTripThisSession = false
             liveTripTracker.start()
+            captureTripStartSocFromObd()
             startTripTicker()
             refreshTripUi()
             CrashLogger.info(this, "Live trip started")
@@ -685,12 +720,9 @@ class MainActivity : AppCompatActivity() {
         }
 
         val elmClient = com.netav.safelauncher.obd.Elm327BluetoothClient(this)
-        val pairedElm = try {
-            elmClient.listPairedDevices()
-        } catch (_: Exception) {
-            emptyList()
-        }
-        val obdTarget = pairedElm.firstOrNull()
+        val obdTarget = findPairedObdDevice(elmClient)
+        val capturedStartSoc = tripStartSocPercent
+        tripStartSocPercent = null
 
         val d = resources.displayMetrics.density
         val pad = (18 * d).toInt()
@@ -728,13 +760,18 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
-        val autoSavedNote = if (finished.distanceKm > 0.0) {
+        fun saveTripRecord(startSoc: Int?, endSoc: Int?): String {
+            if (finished.distanceKm <= 0.0) return "ไม่มีระยะทางจาก GPS — ไม่บันทึกทริปว่าง"
+            val s = (startSoc ?: endSoc ?: 0).toDouble()
+            val e = (endSoc ?: startSoc ?: 0).toDouble()
+            val useS = if (s >= e) s else 0.0
+            val useE = if (s >= e) e else 0.0
             prefs.addTripRecord(
                 com.netav.safelauncher.data.TripEfficiencyRecord(
                     timestampMs = System.currentTimeMillis(),
-                    label = "Auto Trip",
-                    socStartPercent = 0.0,
-                    socEndPercent = 0.0,
+                    label = if (useS > useE) "OBD Auto Trip" else "Auto Trip",
+                    socStartPercent = useS,
+                    socEndPercent = useE,
                     distanceKm = finished.distanceKm,
                     batteryCapacityKwh = prefs.batteryCapacityKwh,
                     tariffId = prefs.selectedTariffId,
@@ -742,43 +779,51 @@ class MainActivity : AppCompatActivity() {
                 )
             )
             refreshHeroEfficiency()
-            CrashLogger.info(this, "Auto trip saved: ${String.format(Locale.US, "%.2f", finished.distanceKm)} km ($timeStr)")
-            "✓ บันทึกทริปอัตโนมัติแล้ว"
-        } else {
-            "ไม่มีระยะทางจาก GPS — ไม่บันทึกทริปว่าง"
+            val socInfo = if (startSoc != null && endSoc != null) " · SOC $startSoc% → $endSoc%" else ""
+            CrashLogger.info(this, "Auto trip saved: ${String.format(Locale.US, "%.2f", finished.distanceKm)} km ($timeStr)$socInfo")
+            return if (startSoc != null && endSoc != null) {
+                "✓ บันทึกทริปอัตโนมัติแล้ว (SOC $startSoc% → $endSoc%)"
+            } else {
+                "✓ บันทึกทริปอัตโนมัติแล้ว"
+            }
         }
 
         if (obdTarget != null) {
-            renderSummary("กำลังอ่านจาก ${obdTarget.name ?: obdTarget.address}...", autoSavedNote)
+            renderSummary("กำลังอ่าน SOC/12V จาก ${obdTarget.name ?: obdTarget.address}...", "รอสักครู่เพื่อบันทึกพร้อมค่าแบตจริง...")
             elmClient.readSnapshotOnce(obdTarget.address) { snap ->
                 runOnUiThread {
                     if (snap.connected) {
+                        val savedNote = saveTripRecord(capturedStartSoc, snap.hvSocPercent)
                         prefs.addBatteryHealthRecord(
-                            com.netav.safelauncher.data.BatteryHealthRecord(
+                            record = com.netav.safelauncher.data.BatteryHealthRecord(
                                 timestampMs = System.currentTimeMillis(),
                                 aux12vVoltage = snap.aux12vVoltage,
                                 isReadyOrCharging = false,
                                 hvSohPercent = null,
                                 hvDeltaMv = null,
-                                hvTempC = null,
+                                hvTempC = snap.ecuTempC?.toDouble(),
                                 bcuLatencyMs = snap.bcuLatencyMs,
-                                notes = "Auto Trip End (${snap.deviceName})"
-                            )
+                                notes = "Auto Trip End (${snap.deviceName}, SOC=${snap.hvSocPercent ?: "--"}%, PackV=${snap.packVoltageV ?: "--"}V)"
+                            ),
+                            source = "obd2_auto_trip",
+                            hvPackVoltage = snap.packVoltageV
                         )
                         refreshBatterySummary()
                         renderSummary(
-                            "12V=${snap.aux12vVoltage ?: "--"}V · BCU=${snap.bcuLatencyMs ?: "--"}ms (บันทึกแล้ว)",
-                            autoSavedNote
+                            "SOC=${snap.hvSocPercent ?: "--"}% · 12V=${snap.aux12vVoltage ?: "--"}V · BCU=${snap.bcuLatencyMs ?: "--"}ms (บันทึกแล้ว)",
+                            savedNote
                         )
                     } else {
-                        renderSummary(snap.statusMessage, autoSavedNote)
+                        val savedNote = saveTripRecord(capturedStartSoc, null)
+                        renderSummary(snap.statusMessage, savedNote)
                     }
                     elmClient.release()
                 }
             }
         } else {
             elmClient.release()
-            renderSummary("ยังไม่จับคู่หัวอ่าน ELM327", autoSavedNote)
+            val savedNote = saveTripRecord(capturedStartSoc, null)
+            renderSummary("ยังไม่จับคู่หัวอ่าน ELM327", savedNote)
         }
 
         android.app.AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
@@ -1235,13 +1280,19 @@ class MainActivity : AppCompatActivity() {
         dialog.window?.setBackgroundDrawableResource(android.R.color.transparent)
         view.findViewById<View>(R.id.btnAppsBatteryIcon).setOnClickListener {
             dialog.dismiss()
-            SafeDialogs.showBatteryHealthDialog(this, prefs, repo, allApps) {
-                refreshBatterySummary()
+            SafeDialogs.showVehicleHealthDialog(this, prefs) {
+                SafeDialogs.showBatteryHealthDialog(this, prefs, repo, allApps) {
+                    refreshBatterySummary()
+                }
             }
         }
         view.findViewById<View>(R.id.btnAppsVehicleHealthIcon).setOnClickListener {
             dialog.dismiss()
-            SafeDialogs.showVehicleHealthDialog(this, prefs)
+            SafeDialogs.showVehicleHealthDialog(this, prefs) {
+                SafeDialogs.showBatteryHealthDialog(this, prefs, repo, allApps) {
+                    refreshBatterySummary()
+                }
+            }
         }
         view.findViewById<View>(R.id.btnAppsSystemSettingsIcon).setOnClickListener {
             dialog.dismiss()

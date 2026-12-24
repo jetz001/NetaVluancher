@@ -288,36 +288,34 @@ class Elm327BluetoothClient(context: Context) {
                 sendReadOnly(output, input, "AT H1", 600)
                 sendReadOnly(output, input, "AT SP6", 800)
 
-                // Phase 1: Range 3 read-only DID sweep on confirmed Neta V ECU (7E4 -> 7EA, S11-2108010BA)
-                // We already mapped 0101..0122 & F012/F013/F015(SOC%)/F020(RTC).
-                // Now sweep F021..F09F, 0221..029F, D002..D040, F100..F17F to find SOH% & 112 cell voltages.
-                onProgress("สแกน 7E4 ช่วง 3 (F021–F09F, 0221–029F, D002–D040, F100–F17F)...")
+                // Phase 1: Range 5 read-only DID sweep on confirmed Neta V ECU (7E4 -> 7EA, S11-2108010BA)
+                // Focus on common EV BMS cell/SOH blocks: 1100..11FF, 2000..21FF, C000..C0FF, E000..E0FF
+                onProgress("สแกน 7E4 ช่วง 5 (1100–11FF, 2000–21FF, C000–C0FF, E000–E0FF)...")
                 sendReadOnly(output, input, "AT ST 19", 500)
                 sendReadOnly(output, input, "AT SH 7E4", 500)
 
                 val dids7e4 = buildList {
-                    for (n in 0xF021..0xF09F) add(String.format("22%04X", n))
-                    for (n in 0x0221..0x029F) add(String.format("22%04X", n))
-                    for (n in 0xD002..0xD040) add(String.format("22%04X", n))
-                    for (n in 0xF100..0xF17F) add(String.format("22%04X", n))
+                    for (n in 0x1100..0x11FF) add(String.format("22%04X", n))
+                    for (n in 0x2000..0x21FF) add(String.format("22%04X", n))
+                    for (n in 0xC000..0xC0FF) add(String.format("22%04X", n))
+                    for (n in 0xE000..0xE0FF) add(String.format("22%04X", n))
                 }
 
                 for (did in dids7e4) {
-                    val raw = sendReadOnly(output, input, did, 450)
+                    val raw = sendReadOnly(output, input, did, 400)
                         .replace("\r", " ")
                         .replace("\n", " ")
                         .replace(">", "")
                         .trim()
                     val upper = raw.uppercase()
                     if (raw.isEmpty() || upper.contains("NO DATA") || upper.contains("ERROR") || upper.contains("UNABLE")) continue
-                    // Skip standard NRC 31 (requestOutOfRange) to keep results clean
                     if (upper.replace(" ", "").contains("7F2231")) continue
                     val line = "[7E4 $did] => $raw"
                     hits.add(line)
-                    CrashLogger.info(appContext, "BMS_RANGE3: $line")
+                    CrashLogger.info(appContext, "BMS_RANGE5: $line")
                 }
 
-                CrashLogger.info(appContext, "BMS_RANGE3 DONE: ${hits.size} hits")
+                CrashLogger.info(appContext, "BMS_RANGE5 DONE: ${hits.size} hits")
                 onComplete(hits)
             } catch (e: Exception) {
                 CrashLogger.warn(appContext, "BMS_PROBE failed", e)

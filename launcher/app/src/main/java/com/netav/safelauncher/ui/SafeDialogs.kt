@@ -1025,12 +1025,16 @@ object SafeDialogs {
 
     fun showVehicleHealthDialog(
         context: Context,
-        prefs: SafeLauncherPrefs
+        prefs: SafeLauncherPrefs,
+        onOpenBatteryCells: (() -> Unit)? = null
     ) {
         val view = LayoutInflater.from(context).inflate(R.layout.dialog_vehicle_health, null)
         val txtBanner = view.findViewById<TextView>(R.id.txtVehStatusBanner)
         val txtSoc = view.findViewById<TextView>(R.id.txtVehSoc)
         val txt12v = view.findViewById<TextView>(R.id.txtVeh12v)
+        val txtPackV = view.findViewById<TextView>(R.id.txtVehPackV)
+        val txtBcuMs = view.findViewById<TextView>(R.id.txtVehBcuMs)
+        val btnTabCells = view.findViewById<View>(R.id.btnVehTabCells)
         val btnReadNow = view.findViewById<Button>(R.id.btnVehReadNow)
         val btnProbe = view.findViewById<Button>(R.id.btnVehProbeBms)
         val btnClose = view.findViewById<Button>(R.id.btnVehClose)
@@ -1039,6 +1043,11 @@ object SafeDialogs {
             .setView(view)
             .create()
         dialog.window?.setBackgroundDrawableResource(android.R.color.transparent)
+
+        btnTabCells.setOnClickListener {
+            dialog.dismiss()
+            onOpenBatteryCells?.invoke()
+        }
 
         fun pickObdAddress(client: Elm327BluetoothClient): android.bluetooth.BluetoothDevice? {
             val paired = client.listPairedDevices()
@@ -1052,7 +1061,7 @@ object SafeDialogs {
             val client = Elm327BluetoothClient(context)
             val dev = pickObdAddress(client)
             if (dev == null) {
-                Toast.makeText(context, "ยังไม่พบ OBD2 ที่จับคู่ไว้ (จับคู่ได้ในหน้า สุขภาพแบต)", Toast.LENGTH_LONG).show()
+                Toast.makeText(context, "ยังไม่พบ OBD2 ที่จับคู่ไว้ (จับคู่ได้ในแท็บ แบต HV 112 เซลล์)", Toast.LENGTH_LONG).show()
                 client.release()
                 return@setOnClickListener
             }
@@ -1062,20 +1071,18 @@ object SafeDialogs {
                     if (snap.connected) {
                         txtSoc.text = snap.hvSocPercent?.let { "$it%" } ?: "--%"
                         txt12v.text = snap.aux12vVoltage?.let { String.format(Locale.US, "%.2f V", it) } ?: "-- V"
+                        txtPackV.text = snap.packVoltageV?.let { String.format(Locale.US, "%.1f V", it) } ?: "-- V"
+                        txtBcuMs.text = snap.bcuLatencyMs?.let { "$it ms" } ?: "-- ms"
                         val v12Status = BatteryHealthEvaluator.statusLabelThai(
                             BatteryHealthEvaluator.evaluateAux12v(snap.aux12vVoltage, true)
                         )
                         txtBanner.text = buildString {
-                            appendLine("ECU        : ${snap.ecuPartNumber ?: "S11-2108010BA"} (SW ${snap.ecuSwVersion ?: "--"})")
-                            appendLine("12V Aux    : ${snap.aux12vVoltage?.let { String.format(Locale.US, "%.2f V", it) } ?: "--"} ($v12Status)")
-                            appendLine("BCU Latency: ${snap.bcuLatencyMs ?: "--"} ms")
-                            appendLine("HV SOC     : ${snap.hvSocPercent?.let { "$it%" } ?: "--"} (22F015 ✓ ยืนยันตรงหน้าปัด)")
-                            appendLine("Pack V (*) : ${snap.packVoltageV?.let { String.format(Locale.US, "%.1f V", it) } ?: "--"} (220113 รอเทียบ)")
-                            appendLine("Temp (*)   : ${snap.ecuTempC?.let { "$it°C" } ?: "--"} (220106 รอเทียบ)")
-                            append("ECU Clock  : ${snap.ecuClock ?: "--"} (22F020 ✓)")
+                            appendLine("ECU   : ${snap.ecuPartNumber ?: "S11-2108010BA"} · SW ${snap.ecuSwVersion ?: "--"}")
+                            appendLine("12V   : $v12Status  ·  Temp: ${snap.ecuTempC?.let { "$it°C" } ?: "--"} (220106)")
+                            append("Clock : ${snap.ecuClock ?: "--"} (22F020 ✓)")
                         }
                         prefs.addBatteryHealthRecord(
-                            BatteryHealthRecord(
+                            record = BatteryHealthRecord(
                                 timestampMs = System.currentTimeMillis(),
                                 aux12vVoltage = snap.aux12vVoltage,
                                 isReadyOrCharging = true,
@@ -1083,8 +1090,10 @@ object SafeDialogs {
                                 hvDeltaMv = null,
                                 hvTempC = snap.ecuTempC?.toDouble(),
                                 bcuLatencyMs = snap.bcuLatencyMs,
-                                notes = "ELM327 SOC=${snap.hvSocPercent ?: "--"}%"
-                            )
+                                notes = "ELM327 SOC=${snap.hvSocPercent ?: "--"}% PackV=${snap.packVoltageV ?: "--"}V"
+                            ),
+                            source = "obd2_elm327",
+                            hvPackVoltage = snap.packVoltageV
                         )
                     } else {
                         txtBanner.text = snap.statusMessage

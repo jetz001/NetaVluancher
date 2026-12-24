@@ -9,8 +9,10 @@ import org.json.JSONObject
 
 class SafeLauncherPrefs(context: Context) {
 
+    private val appContext = context.applicationContext
     private val prefs: SharedPreferences =
-        context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        appContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+    private val db: NetaVDatabaseHelper by lazy { NetaVDatabaseHelper(appContext) }
 
     var marginTopDp: Int
         get() = prefs.getInt(KEY_MARGIN_TOP, DEFAULT_MARGIN_TOP_DP).coerceIn(0, 240)
@@ -146,6 +148,11 @@ class SafeLauncherPrefs(context: Context) {
             )
         }
         prefs.edit().putString(KEY_TRIP_RECORDS, arr.toString()).apply()
+        try {
+            db.insertTrip(record)
+        } catch (_: Exception) {
+            // Keep UI non-blocking if DB write ever fails on low storage
+        }
     }
 
     fun clearTripRecords() {
@@ -178,7 +185,11 @@ class SafeLauncherPrefs(context: Context) {
         }
     }
 
-    fun addBatteryHealthRecord(record: BatteryHealthRecord) {
+    fun addBatteryHealthRecord(
+        record: BatteryHealthRecord,
+        source: String = "manual",
+        hvPackVoltage: Double? = null
+    ) {
         val updated = (listOf(record) + getBatteryHealthRecords()).take(50)
         val arr = JSONArray()
         updated.forEach { r ->
@@ -196,6 +207,15 @@ class SafeLauncherPrefs(context: Context) {
             )
         }
         prefs.edit().putString(KEY_BATTERY_RECORDS, arr.toString()).apply()
+        try {
+            db.insertBatteryHealth(
+                record = record,
+                source = source,
+                hvPackVoltage = hvPackVoltage
+            )
+        } catch (_: Exception) {
+            // Keep UI non-blocking if DB write ever fails on low storage
+        }
     }
 
     fun clearBatteryHealthRecords() {
