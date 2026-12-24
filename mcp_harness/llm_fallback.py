@@ -532,7 +532,12 @@ def run_voice_agent(
 
     # Fast-path 1: Direct saved-pin / destination navigation
     nav_triggers = ("กลับบ้าน", "ไปบ้าน", "ไปคอนโด", "นำทางไป", "เปิดเส้นทางไป", "ไปที่")
-    if any(k in q for k in nav_triggers):
+    is_short_go = (
+        q.startswith("ไป")
+        and len(q) > 2
+        and not any(skip in q for skip in ("ไปไหน", "ไปเลย", "ไปเรื่อย", "ไปก่อน", "ไปแล้ว", "ไปไหม", "ไปได้ไหม", "ไปกัน"))
+    )
+    if any(k in q for k in nav_triggers) or is_short_go:
         if "กลับบ้าน" in q or "ไปบ้าน" in q:
             dest = "กลับบ้าน"
         else:
@@ -540,13 +545,18 @@ def run_voice_agent(
             for kw in ("เปิดแผนที่แล้วนำทางไป", "เปิดแผนที่ไป", "นำทางไป", "เปิดเส้นทางไป", "ไปที่"):
                 if kw in dest:
                     dest = dest.split(kw, 1)[1].strip()
-        steps.append(f"action:navigate -> {dest}")
-        return {
-            "provider": f"agent:{stt_provider}",
-            "tool": "navigate_to",
-            "reply": f"นำทางไป: {dest}",
-            "data": {"transcript": q, "destination": dest, "steps": steps},
-        }
+                    break
+            else:
+                if dest.startswith("ไป"):
+                    dest = dest[2:].strip()
+        if dest:
+            steps.append(f"action:navigate -> {dest}")
+            return {
+                "provider": f"agent:{stt_provider}",
+                "tool": "navigate_to",
+                "reply": f"นำทางไป: {dest}",
+                "data": {"transcript": q, "destination": dest, "steps": steps},
+            }
 
     # Fast-path 2: Live "Where am I?" (get_live_gps_fix -> reverse_geocode_location)
     if any(k in q for k in ("อยู่ที่ไหน", "อยู่ตรงไหน", "ตำแหน่ง", "พิกัด")):
