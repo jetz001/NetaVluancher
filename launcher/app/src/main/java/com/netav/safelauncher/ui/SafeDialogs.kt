@@ -1058,6 +1058,7 @@ object SafeDialogs {
         if (latest != null) {
             val socFromNotes = Regex("""SOC=(\d{1,3})%""").find(latest.notes)?.groupValues?.get(1)
             val packFromNotes = Regex("""PackV=([\d.]+)V""").find(latest.notes)?.groupValues?.get(1)
+            val rangeFromNotes = Regex("""Range=([\d.]+)km""").find(latest.notes)?.groupValues?.get(1)
             if (socFromNotes != null) txtSoc.text = "$socFromNotes%"
             if (latest.aux12vVoltage != null) txt12v.text = String.format(Locale.US, "%.2f V", latest.aux12vVoltage)
             if (packFromNotes != null) txtPackV.text = "$packFromNotes V"
@@ -1067,7 +1068,7 @@ object SafeDialogs {
             )
             txtBanner.text = buildString {
                 appendLine("บันทึกล่าสุด : ${shortDate.format(Date(latest.timestampMs))} (จากฐานข้อมูล)")
-                append("12V : $v12Status  ·  Temp: ${latest.hvTempC?.let { "${it.toInt()}°C" } ?: "--"}")
+                append("12V : $v12Status${rangeFromNotes?.let { "  ·  Range: $it km" } ?: ""}")
             }
         }
 
@@ -1105,7 +1106,7 @@ object SafeDialogs {
                         )
                         txtBanner.text = buildString {
                             appendLine("ECU   : ${snap.ecuPartNumber ?: "S11-2108010BA"} · SW ${snap.ecuSwVersion ?: "--"}")
-                            appendLine("12V   : $v12Status  ·  Temp: ${snap.ecuTempC?.let { "$it°C" } ?: "--"} (220106)")
+                            appendLine("Range : ${snap.estRangeKm?.let { String.format(Locale.US, "%.0f km", it) } ?: "--"} (220114 ✓)  ·  12V: $v12Status")
                             append("Clock : ${snap.ecuClock ?: "--"} (22F020 ✓)")
                         }
                         prefs.addBatteryHealthRecord(
@@ -1117,7 +1118,7 @@ object SafeDialogs {
                                 hvDeltaMv = null,
                                 hvTempC = snap.ecuTempC?.toDouble(),
                                 bcuLatencyMs = snap.bcuLatencyMs,
-                                notes = "ELM327 SOC=${snap.hvSocPercent ?: "--"}% PackV=${snap.packVoltageV ?: "--"}V"
+                                notes = "ELM327 SOC=${snap.hvSocPercent ?: "--"}% Range=${snap.estRangeKm?.let { String.format(Locale.US, "%.1f", it) } ?: "--"}km PackV=${snap.packVoltageV ?: "--"}V"
                             ),
                             source = "obd2_elm327",
                             hvPackVoltage = snap.packVoltageV
@@ -1150,11 +1151,47 @@ object SafeDialogs {
                     (context as? android.app.Activity)?.runOnUiThread {
                         val body = if (hits.isEmpty()) "ไม่พบ PID เพิ่มเติมในรอบนี้" else hits.joinToString("\n")
                         txtBanner.text = "สแกนเสร็จสิ้น (${hits.size} รายการ)"
-                        AlertDialog.Builder(context, android.R.style.Theme_DeviceDefault_Dialog_Alert)
-                            .setTitle("ผลสแกน BMS เชิงลึก (${hits.size} รายการ)")
-                            .setMessage(body)
-                            .setPositiveButton("ปิด", null)
-                            .show()
+                        val pad = (16 * context.resources.displayMetrics.density).toInt()
+                        val box = android.widget.LinearLayout(context).apply {
+                            orientation = android.widget.LinearLayout.VERTICAL
+                            setBackgroundResource(R.drawable.bg_glass_dialog)
+                            setPadding(pad, pad, pad, pad)
+                        }
+                        val titleTv = TextView(context).apply {
+                            text = "ผลสแกน BMS เชิงลึก (${hits.size} รายการ)"
+                            setTextColor(android.graphics.Color.parseColor("#E6EDF3"))
+                            textSize = 16f
+                            setTypeface(typeface, android.graphics.Typeface.BOLD)
+                        }
+                        val scroll = android.widget.ScrollView(context).apply {
+                            layoutParams = android.widget.LinearLayout.LayoutParams(
+                                android.widget.LinearLayout.LayoutParams.MATCH_PARENT,
+                                (260 * context.resources.displayMetrics.density).toInt()
+                            ).apply { topMargin = (10 * context.resources.displayMetrics.density).toInt() }
+                        }
+                        val bodyTv = TextView(context).apply {
+                            text = body
+                            typeface = android.graphics.Typeface.MONOSPACE
+                            setTextColor(android.graphics.Color.parseColor("#5AC8FA"))
+                            textSize = 11f
+                        }
+                        scroll.addView(bodyTv)
+                        val resDialog = AlertDialog.Builder(context).setView(box).create()
+                        resDialog.window?.setBackgroundDrawableResource(android.R.color.transparent)
+                        val closeBtn = Button(context).apply {
+                            text = "ปิด"
+                            setBackgroundResource(R.drawable.bg_tile_slate)
+                            setTextColor(android.graphics.Color.parseColor("#E6EDF3"))
+                            layoutParams = android.widget.LinearLayout.LayoutParams(
+                                android.widget.LinearLayout.LayoutParams.MATCH_PARENT,
+                                (40 * context.resources.displayMetrics.density).toInt()
+                            ).apply { topMargin = (10 * context.resources.displayMetrics.density).toInt() }
+                            setOnClickListener { resDialog.dismiss() }
+                        }
+                        box.addView(titleTv)
+                        box.addView(scroll)
+                        box.addView(closeBtn)
+                        resDialog.show()
                         client.release()
                     } ?: client.release()
                 }

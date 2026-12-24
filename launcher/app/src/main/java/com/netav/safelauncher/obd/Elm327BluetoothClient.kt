@@ -18,6 +18,7 @@ data class Elm327Snapshot(
     val aux12vVoltage: Double? = null,
     val bcuLatencyMs: Int? = null,
     val hvSocPercent: Int? = null,
+    val estRangeKm: Double? = null,
     val packVoltageV: Double? = null,
     val ecuTempC: Int? = null,
     val ecuClock: String? = null,
@@ -200,6 +201,7 @@ class Elm327BluetoothClient(context: Context) {
 
                 // Read verified Neta V UDS Mode 22 telemetry on 7E4 -> 7EA (strictly read-only)
                 var hvSoc: Int? = null
+                var estRange: Double? = null
                 var packV: Double? = null
                 var ecuTemp: Int? = null
                 var ecuClock: String? = null
@@ -211,6 +213,7 @@ class Elm327BluetoothClient(context: Context) {
                     sendReadOnly(output, input, "AT ST 32", 400)
                     sendReadOnly(output, input, "AT SH 7E4", 400)
                     hvSoc = Elm327Parser.parseHvSocPercent(sendReadOnly(output, input, "22F015", 600))
+                    estRange = Elm327Parser.parseRangeKm(sendReadOnly(output, input, "220114", 600))
                     packV = Elm327Parser.parseCandidatePackVoltage(sendReadOnly(output, input, "220113", 600))
                     ecuTemp = Elm327Parser.parseCandidateTempC(sendReadOnly(output, input, "220106", 600))
                     ecuClock = Elm327Parser.parseEcuClock(sendReadOnly(output, input, "22F020", 800))
@@ -222,7 +225,7 @@ class Elm327BluetoothClient(context: Context) {
 
                 CrashLogger.info(
                     appContext,
-                    "ELM327 read OK: ${device.name} v12=$v12 soc=$hvSoc% packV=$packV temp=${ecuTemp}C latency=${latencyMs}ms"
+                    "ELM327 read OK: ${device.name} v12=$v12 soc=$hvSoc% range=${estRange}km packV=$packV latency=${latencyMs}ms"
                 )
                 onResult(
                     Elm327Snapshot(
@@ -231,6 +234,7 @@ class Elm327BluetoothClient(context: Context) {
                         aux12vVoltage = v12,
                         bcuLatencyMs = latencyMs,
                         hvSocPercent = hvSoc,
+                        estRangeKm = estRange,
                         packVoltageV = packV,
                         ecuTempC = ecuTemp,
                         ecuClock = ecuClock,
@@ -288,33 +292,48 @@ class Elm327BluetoothClient(context: Context) {
                 sendReadOnly(output, input, "AT H1", 600)
                 sendReadOnly(output, input, "AT SP6", 800)
 
-                // Phase 1: Range 6 read-only DID sweep on confirmed Neta V ECU (7E4 -> 7EA, S11-2108010BA)
-                // Targets remaining untested blocks: 0300..05FF, D100..D1FF, 3000..30FF
-                onProgress("สแกน 7E4 ช่วง 6 (0300–05FF, D100–D1FF, 3000–30FF)...")
-                sendReadOnly(output, input, "AT ST 19", 500)
-                sendReadOnly(output, input, "AT SH 7E4", 500)
-
-                val dids7e4 = buildList {
-                    for (n in 0x0300..0x05FF) add(String.format("22%04X", n))
-                    for (n in 0xD100..0xD1FF) add(String.format("22%04X", n))
-                    for (n in 0x3000..0x30FF) add(String.format("22%04X", n))
-                }
-
-                for (did in dids7e4) {
-                    val raw = sendReadOnly(output, input, did, 400)
+                // Phase 1: Test 29-bit 500kbps CAN (AT SP7) read-only
+                onProgress("ทดสอบ 29-bit CAN (AT SP7)...")
+                sendReadOnly(output, input, "AT ST 32", 500)
+                sendReadOnly(output, input, "AT SP7", 800)
+                for (did in listOf("0100", "22F190", "22F187", "22F015", "220101")) {
+                    val raw = sendReadOnly(output, input, did, 600)
                         .replace("\r", " ")
                         .replace("\n", " ")
                         .replace(">", "")
                         .trim()
                     val upper = raw.uppercase()
                     if (raw.isEmpty() || upper.contains("NO DATA") || upper.contains("ERROR") || upper.contains("UNABLE")) continue
-                    if (upper.replace(" ", "").contains("7F2231")) continue
-                    val line = "[7E4 $did] => $raw"
+                    val displayRaw = if (did == "22F190") "<VIN_OK>" else raw
+                    val line = "[SP7 $did] => $displayRaw"
                     hits.add(line)
-                    CrashLogger.info(appContext, "BMS_RANGE6: $line")
+                    CrashLogger.info(appContext, "BMS_SP7: $line")
                 }
 
-                CrashLogger.info(appContext, "BMS_RANGE6 DONE: ${hits.size} hits")
+                // Restore 11-bit 500kbps CAN (AT SP6) and snapshot 7E4 live DIDs for diffing vs noon
+                onProgress("กลับสู่ 11-bit (AT SP6) & เทียบค่า 7E4...")
+                sendReadOnly(output, input, "AT SP6", 800)
+                sendReadOnly(output, input, "AT ST 19", 500)
+                sendReadOnly(output, input, "AT SH 7E4", 500)
+                val diffDids = listOf(
+                    "220105", "220106", "220107", "220108", "220109",
+                    "220112", "220113", "220114", "220118", "220119",
+                    "22F012", "22F013", "22F015"
+                )
+                for (did in diffDids) {
+                    val raw = sendReadOnly(output, input, did, 450)
+                        .replace("\r", " ")
+                        .replace("\n", " ")
+                        .replace(">", "")
+                        .trim()
+                    val upper = raw.uppercase()
+                    if (raw.isEmpty() || upper.contains("NO DATA") || upper.contains("ERROR") || upper.contains("UNABLE")) continue
+                    val line = "[7E4 $did] => $raw"
+                    hits.add(line)
+                    CrashLogger.info(appContext, "BMS_SP7: $line")
+                }
+
+                CrashLogger.info(appContext, "BMS_SP7 DONE: ${hits.size} hits")
                 onComplete(hits)
             } catch (e: Exception) {
                 CrashLogger.warn(appContext, "BMS_PROBE failed", e)

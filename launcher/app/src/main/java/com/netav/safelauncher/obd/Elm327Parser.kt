@@ -13,7 +13,7 @@ object Elm327Parser {
         val cmd = rawCommand.trim().uppercase().replace(" ", "")
         if (cmd.isEmpty()) return false
         if (cmd.startsWith("AT")) {
-            val allowedAt = setOf("ATZ", "ATE0", "ATL0", "ATS0", "ATH0", "ATH1", "ATSP0", "ATSP6", "ATRV", "ATI", "ATDP")
+            val allowedAt = setOf("ATZ", "ATE0", "ATL0", "ATS0", "ATH0", "ATH1", "ATSP0", "ATSP6", "ATSP7", "ATRV", "ATI", "ATDP")
             if (allowedAt.contains(cmd)) return true
             // Read-only CAN header selection (e.g. ATSH7E4) for passive Mode 22 probing
             if (cmd.matches(Regex("ATSH[0-9A-F]{3}"))) return true
@@ -91,7 +91,16 @@ object Elm327Parser {
         return if (soc in 0..100) soc else null
     }
 
-    /** Candidate pack voltage from Neta V 220113 (0x0E23 = 3619 -> 361.9V). Confirm vs cluster/charge. */
+    /** Verified on real Neta V (7E4 -> 7EA): 220114 returns remaining range km * 10 (0x070A=180.2km, 0x0B9A=297.0km). */
+    fun parseRangeKm(raw: String?): Double? {
+        val bytes = parseUdsMode22Bytes(raw)
+        if (bytes.size < 2) return null
+        val rawVal = (bytes[0] shl 8) or bytes[1]
+        val km = rawVal / 10.0
+        return if (km in 0.0..600.0) km else null
+    }
+
+    /** Candidate pack voltage from Neta V 220113 (0x0E23 = 3619 -> 361.9V). Flat LFP curve across 44–75% SOC. */
     fun parseCandidatePackVoltage(raw: String?): Double? {
         val bytes = parseUdsMode22Bytes(raw)
         if (bytes.size < 2) return null
@@ -144,8 +153,9 @@ object NetaVPidProfile {
     val defaultReadOnlyProbes = listOf(
         NetaVCusPidConfig("12V Aux Voltage", "AT RV", "Standard ELM327 voltage reading"),
         NetaVCusPidConfig("Adapter Identity", "AT I", "Checks ELM327 chip / clone version"),
-        NetaVCusPidConfig("HV Battery SOC %", "22F015", "Verified exact match (0x2C = 44%) on 7E4 -> 7EA"),
-        NetaVCusPidConfig("Pack Voltage (Candidate)", "220113", "0x0E23 -> 361.9V (raw/10, cross-check under load)"),
+        NetaVCusPidConfig("HV Battery SOC %", "22F015", "Verified exact match (44% -> 43% -> 75%) on 7E4 -> 7EA"),
+        NetaVCusPidConfig("Estimated Range (km)", "220114", "Verified exact match (raw/10: 180.2~179km, 297.0~296km)"),
+        NetaVCusPidConfig("Pack Voltage (LFP)", "220113", "0x0E23 -> 361.9V (raw/10, flat 112S LFP curve)"),
         NetaVCusPidConfig("Temp C (Candidate)", "220106", "0x1D -> 29°C (cross-check vs cluster)"),
         NetaVCusPidConfig("ECU Clock (RTC)", "22F020", "Verified exact RTC (YYYY-MM-DD HH:mm:ss)"),
         NetaVCusPidConfig("ECU Part Number", "22F187", "S11-2108010BA"),
