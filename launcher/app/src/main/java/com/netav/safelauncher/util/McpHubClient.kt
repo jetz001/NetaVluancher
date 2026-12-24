@@ -100,8 +100,9 @@ object McpHubClient {
             .map { it.trim().trimEnd('/') }
             .filter { it.startsWith("http") }
             .distinct()
-        if (urls.isEmpty()) {
-            onResult(false, "ยังไม่ได้ตั้งค่า Endpoint URL (กด SETTING → API Key / โมเดล / MCP Hub)", null)
+        val canDirectGemini = EmbeddedVoiceAgent.looksLikeGeminiKey(apiKey)
+        if (urls.isEmpty() && !canDirectGemini) {
+            onResult(false, "ยังไม่ได้ตั้งค่า Endpoint URL หรือ Gemini API Key (กด SETTING → API Key)", null)
             return
         }
         executor.execute {
@@ -113,6 +114,13 @@ object McpHubClient {
             } finally {
                 audioFile.delete()
             }
+            // Standalone in-app mode: when no Hub URL is set, talk straight to Gemini over mobile internet
+            if (urls.isEmpty() && canDirectGemini) {
+                EmbeddedVoiceAgent.sendAudioBase64DirectGemini(apiKey, model, b64) { ok, msg ->
+                    onResult(ok, msg, null)
+                }
+                return@execute
+            }
             val errors = mutableListOf<String>()
             for ((index, base) in urls.withIndex()) {
                 val targetUrl = if (base.endsWith("/voice")) base else "$base/voice"
@@ -120,8 +128,8 @@ object McpHubClient {
                 try {
                     conn = (URL(targetUrl).openConnection() as HttpURLConnection).apply {
                         requestMethod = "POST"
-                        connectTimeout = 6000
-                        readTimeout = 35000
+                        connectTimeout = 2500
+                        readTimeout = 25000
                         doOutput = true
                         setRequestProperty("Content-Type", "application/json; charset=UTF-8")
                         if (apiKey.isNotBlank()) {
@@ -165,6 +173,13 @@ object McpHubClient {
                 } finally {
                     conn?.disconnect()
                 }
+            }
+            // Auto-fallback to embedded in-app Gemini agent when PC Hub is unreachable (e.g., on mobile hotspot)
+            if (canDirectGemini) {
+                EmbeddedVoiceAgent.sendAudioBase64DirectGemini(apiKey, model, b64) { ok, msg ->
+                    onResult(ok, msg, null)
+                }
+                return@execute
             }
             onResult(false, "ส่งเสียงเข้า API/MCP Hub ไม่ได้:\n${errors.joinToString("\n").take(300)}", null)
         }
