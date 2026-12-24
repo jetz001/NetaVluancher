@@ -288,17 +288,18 @@ class Elm327BluetoothClient(context: Context) {
                 sendReadOnly(output, input, "AT H1", 600)
                 sendReadOnly(output, input, "AT SP6", 800)
 
-                // Phase 1: Deep read-only DID sweep on confirmed Neta V ECU (7E4 -> 7EA, S11-2108010BA)
-                // We already mapped 0101..0122! Now sweep 0123..019F, 0200..0220, 1001..1020 to find SOC/SOH/112 cells.
-                onProgress("สแกน 7E4 ช่วง 2 (0123–019F, 0200–0220, 1001–1020)...")
+                // Phase 1: Range 3 read-only DID sweep on confirmed Neta V ECU (7E4 -> 7EA, S11-2108010BA)
+                // We already mapped 0101..0122 & F012/F013/F015(SOC%)/F020(RTC).
+                // Now sweep F021..F09F, 0221..029F, D002..D040, F100..F17F to find SOH% & 112 cell voltages.
+                onProgress("สแกน 7E4 ช่วง 3 (F021–F09F, 0221–029F, D002–D040, F100–F17F)...")
                 sendReadOnly(output, input, "AT ST 19", 500)
                 sendReadOnly(output, input, "AT SH 7E4", 500)
 
                 val dids7e4 = buildList {
-                    for (n in 0x0123..0x019F) add(String.format("22%04X", n))
-                    for (n in 0x0200..0x0220) add(String.format("22%04X", n))
-                    for (n in 0x1001..0x1020) add(String.format("22%04X", n))
-                    for (n in 0xF001..0xF020) add(String.format("22%04X", n))
+                    for (n in 0xF021..0xF09F) add(String.format("22%04X", n))
+                    for (n in 0x0221..0x029F) add(String.format("22%04X", n))
+                    for (n in 0xD002..0xD040) add(String.format("22%04X", n))
+                    for (n in 0xF100..0xF17F) add(String.format("22%04X", n))
                 }
 
                 for (did in dids7e4) {
@@ -313,10 +314,10 @@ class Elm327BluetoothClient(context: Context) {
                     if (upper.replace(" ", "").contains("7F2231")) continue
                     val line = "[7E4 $did] => $raw"
                     hits.add(line)
-                    CrashLogger.info(appContext, "BMS_RANGE2: $line")
+                    CrashLogger.info(appContext, "BMS_RANGE3: $line")
                 }
 
-                CrashLogger.info(appContext, "BMS_RANGE2 DONE: ${hits.size} hits")
+                CrashLogger.info(appContext, "BMS_RANGE3 DONE: ${hits.size} hits")
                 onComplete(hits)
             } catch (e: Exception) {
                 CrashLogger.warn(appContext, "BMS_PROBE failed", e)
