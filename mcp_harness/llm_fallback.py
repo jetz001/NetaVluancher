@@ -53,6 +53,45 @@ _NVIDIA_MODEL_CACHE_TTL_SEC = 6 * 3600
 _nvidia_model_cache: tuple[float, list[str]] = (0.0, [])
 
 OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions"
+from collections import deque
+import threading
+import time
+
+_VOICE_MEMORY_LOCK = threading.Lock()
+_VOICE_MEMORY: deque[tuple[str, str]] = deque(maxlen=12)  # 6 user/assistant exchanges in RAM
+_VOICE_MEMORY_LAST_TS: float = 0.0
+_VOICE_MEMORY_TTL_SEC: float = 1800.0  # Auto-clear after 30 min idle
+
+
+def _get_memory_context() -> str:
+    global _VOICE_MEMORY_LAST_TS
+    with _VOICE_MEMORY_LOCK:
+        if not _VOICE_MEMORY or (time.time() - _VOICE_MEMORY_LAST_TS > _VOICE_MEMORY_TTL_SEC):
+            _VOICE_MEMORY.clear()
+            return ""
+        lines = [f"{role}: {text}" for role, text in _VOICE_MEMORY]
+        return "บริบทบทสนทนาก่อนหน้า (ใช้ตอบคำถามต่อเนื่องได้):\n" + "\n".join(lines) + "\n\nคำถามล่าสุด: "
+
+
+def _remember_turn(user_text: str, assistant_reply: str) -> None:
+    global _VOICE_MEMORY_LAST_TS
+    u = (user_text or "").strip()
+    a = (assistant_reply or "").strip()
+    if not u or not a:
+        return
+    with _VOICE_MEMORY_LOCK:
+        if time.time() - _VOICE_MEMORY_LAST_TS > _VOICE_MEMORY_TTL_SEC:
+            _VOICE_MEMORY.clear()
+        _VOICE_MEMORY.append(("คนขับ", u))
+        _VOICE_MEMORY.append(("ผู้ช่วย", a))
+        _VOICE_MEMORY_LAST_TS = time.time()
+
+
+def clear_voice_memory() -> None:
+    with _VOICE_MEMORY_LOCK:
+        _VOICE_MEMORY.clear()
+
+
 DEFAULT_OPENROUTER_MODELS = [
     "google/gemini-2.5-flash-lite",
     "meta-llama/llama-3.3-70b-instruct:free",
@@ -583,16 +622,18 @@ def resolve_with_fallback(
     post_fn: Callable[..., dict[str, Any]] = _http_post_json,
     get_fn: Callable[..., dict[str, Any]] = _http_get_json,
 ) -> dict[str, Any]:
-    """Run NVIDIA NIM (single-key auto-discover) -> OpenRouter -> Gemini -> Local MCP router."""
+    """Run NVIDIA NIM (single-key auto-discover) -> OpenRouter -> Gemini -> Local MCP router with short-term RAM."""
     fallback_trace: list[str] = []
+    prompt_with_ram = _get_memory_context() + prompt
 
     nv_key = os.environ.get("NVIDIA_API_KEY", "").strip()
     if nv_key:
         env_nv = [m.strip() for m in os.environ.get("NVIDIA_MODELS", "").split(",") if m.strip()]
         nv_models = env_nv or discover_nvidia_models(nv_key, requested_model=requested_model, get_fn=get_fn)
         try:
-            res = call_nvidia_nim(prompt, nv_key, nv_models, mcp_tools, dispatch, device=device, post_fn=post_fn)
+            res = call_nvidia_nim(prompt_with_ram, nv_key, nv_models, mcp_tools, dispatch, device=device, post_fn=post_fn)
             res["fallback_trace"] = fallback_trace
+            _remember_turn(prompt, res.get("reply", ""))
             return res
         except Exception as exc:
             fallback_trace.append(str(exc))
@@ -602,8 +643,9 @@ def resolve_with_fallback(
         env_models = [m.strip() for m in os.environ.get("OPENROUTER_MODELS", "").split(",") if m.strip()]
         models = list(dict.fromkeys(([requested_model] if requested_model else []) + (env_models or DEFAULT_OPENROUTER_MODELS)))
         try:
-            res = call_openrouter(prompt, or_key, models, mcp_tools, dispatch, device=device, post_fn=post_fn)
+            res = call_openrouter(prompt_with_ram, or_key, models, mcp_tools, dispatch, device=device, post_fn=post_fn)
             res["fallback_trace"] = fallback_trace
+            _remember_turn(prompt, res.get("reply", ""))
             return res
         except Exception as exc:
             fallback_trace.append(str(exc))
@@ -612,13 +654,15 @@ def resolve_with_fallback(
     if gem_key:
         gem_model = os.environ.get("GEMINI_MODEL", DEFAULT_GEMINI_MODEL).strip() or DEFAULT_GEMINI_MODEL
         try:
-            res = call_gemini(prompt, gem_key, model=gem_model, post_fn=post_fn)
+            res = call_gemini(prompt_with_ram, gem_key, model=gem_model, post_fn=post_fn)
             res["fallback_trace"] = fallback_trace
+            _remember_turn(prompt, res.get("reply", ""))
             return res
         except Exception as exc:
             fallback_trace.append(f"gemini:{gem_model}: {exc}")
 
     tool_name, reply, data = local_router_fn(prompt, device)
+    _remember_turn(prompt, reply)
     return {
         "provider": "local_router",
         "tool": tool_name,
