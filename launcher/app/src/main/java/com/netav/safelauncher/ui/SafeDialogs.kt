@@ -325,6 +325,7 @@ object SafeDialogs {
         prefs: SafeLauncherPrefs,
         repo: AppRepository,
         apps: List<AppInfo>,
+        onOpenVehicleHealth: (() -> Unit)? = null,
         onSummaryUpdated: () -> Unit
     ) {
         val view = LayoutInflater.from(context).inflate(R.layout.dialog_battery_health, null)
@@ -607,16 +608,24 @@ object SafeDialogs {
             Toast.makeText(context, "บันทึกผลตรวจสุขภาพแบตแล้ว", Toast.LENGTH_SHORT).show()
         }
 
-        AlertDialog.Builder(context, android.R.style.Theme_DeviceDefault_Dialog_Alert)
-            .setTitle("สุขภาพแบต 12V / HV 112 เซลล์ & BCU")
+        val dialog = AlertDialog.Builder(context)
             .setView(view)
-            .setNeutralButton("ล้างข้อมูลเซลล์") { _, _ ->
-                prefs.clearCellVoltages()
-                renderCells(emptyList(), false)
-                onSummaryUpdated()
-            }
-            .setPositiveButton("ปิด", null)
-            .show()
+            .create()
+        dialog.window?.setBackgroundDrawableResource(android.R.color.transparent)
+
+        view.findViewById<View>(R.id.btnBatTabVehicle)?.setOnClickListener {
+            dialog.dismiss()
+            onOpenVehicleHealth?.invoke()
+        }
+        view.findViewById<View>(R.id.btnBatClearCells)?.setOnClickListener {
+            prefs.clearCellVoltages()
+            renderCells(emptyList(), false)
+            onSummaryUpdated()
+        }
+        view.findViewById<View>(R.id.btnBatClose)?.setOnClickListener {
+            dialog.dismiss()
+        }
+        dialog.show()
     }
 
     fun showGpsCheckDialog(
@@ -1043,6 +1052,24 @@ object SafeDialogs {
             .setView(view)
             .create()
         dialog.window?.setBackgroundDrawableResource(android.R.color.transparent)
+
+        // Immediately hydrate KPI cards from the latest saved DB/prefs record so it never opens blank
+        val latest = prefs.getBatteryHealthRecords().firstOrNull()
+        if (latest != null) {
+            val socFromNotes = Regex("""SOC=(\d{1,3})%""").find(latest.notes)?.groupValues?.get(1)
+            val packFromNotes = Regex("""PackV=([\d.]+)V""").find(latest.notes)?.groupValues?.get(1)
+            if (socFromNotes != null) txtSoc.text = "$socFromNotes%"
+            if (latest.aux12vVoltage != null) txt12v.text = String.format(Locale.US, "%.2f V", latest.aux12vVoltage)
+            if (packFromNotes != null) txtPackV.text = "$packFromNotes V"
+            if (latest.bcuLatencyMs != null) txtBcuMs.text = "${latest.bcuLatencyMs} ms"
+            val v12Status = BatteryHealthEvaluator.statusLabelThai(
+                BatteryHealthEvaluator.evaluateAux12v(latest.aux12vVoltage, latest.isReadyOrCharging)
+            )
+            txtBanner.text = buildString {
+                appendLine("บันทึกล่าสุด : ${shortDate.format(Date(latest.timestampMs))} (จากฐานข้อมูล)")
+                append("12V : $v12Status  ·  Temp: ${latest.hvTempC?.let { "${it.toInt()}°C" } ?: "--"}")
+            }
+        }
 
         btnTabCells.setOnClickListener {
             dialog.dismiss()

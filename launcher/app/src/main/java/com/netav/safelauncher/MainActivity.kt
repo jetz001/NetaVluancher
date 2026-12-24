@@ -1278,21 +1278,25 @@ class MainActivity : AppCompatActivity() {
             .setView(view)
             .create()
         dialog.window?.setBackgroundDrawableResource(android.R.color.transparent)
-        view.findViewById<View>(R.id.btnAppsBatteryIcon).setOnClickListener {
-            dialog.dismiss()
-            SafeDialogs.showVehicleHealthDialog(this, prefs) {
-                SafeDialogs.showBatteryHealthDialog(this, prefs, repo, allApps) {
-                    refreshBatterySummary()
+        fun openUnifiedHealth(startOnCells: Boolean) {
+            if (startOnCells) {
+                SafeDialogs.showBatteryHealthDialog(
+                    this, prefs, repo, allApps,
+                    onOpenVehicleHealth = { openUnifiedHealth(false) }
+                ) { refreshBatterySummary() }
+            } else {
+                SafeDialogs.showVehicleHealthDialog(this, prefs) {
+                    openUnifiedHealth(true)
                 }
             }
         }
+        view.findViewById<View>(R.id.btnAppsBatteryIcon).setOnClickListener {
+            dialog.dismiss()
+            openUnifiedHealth(false)
+        }
         view.findViewById<View>(R.id.btnAppsVehicleHealthIcon).setOnClickListener {
             dialog.dismiss()
-            SafeDialogs.showVehicleHealthDialog(this, prefs) {
-                SafeDialogs.showBatteryHealthDialog(this, prefs, repo, allApps) {
-                    refreshBatterySummary()
-                }
-            }
+            openUnifiedHealth(false)
         }
         view.findViewById<View>(R.id.btnAppsSystemSettingsIcon).setOnClickListener {
             dialog.dismiss()

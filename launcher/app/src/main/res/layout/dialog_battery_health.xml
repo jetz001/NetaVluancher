@@ -8,20 +8,78 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical"
-        android:padding="16dp">
+        android:padding="18dp">
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:fontFamily="monospace"
+            android:letterSpacing="0.16"
+            android:text="HV BATTERY · 1P112S LFP"
+            android:textColor="@color/ev_emerald"
+            android:textSize="10sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
+            android:text="สุขภาพแบตเตอรี่ 112 เซลล์"
+            android:textColor="@color/ev_text_primary"
+            android:textSize="20sp"
+            android:textStyle="bold" />
+
+        <!-- Matching Top Pill Switcher: Vehicle ECU <-> 112-Cell HV Battery -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="38dp"
+            android:layout_marginTop="12dp"
+            android:background="@drawable/bg_card_slate"
+            android:orientation="horizontal"
+            android:padding="3dp">
+
+            <TextView
+                android:id="@+id/btnBatTabVehicle"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="1"
+                android:clickable="true"
+                android:focusable="true"
+                android:gravity="center"
+                android:text="‹ สุขภาพรถ · ECU"
+                android:textColor="@color/ev_text_secondary"
+                android:textSize="12sp" />
+
+            <TextView
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="1"
+                android:background="@drawable/bg_tile_emerald"
+                android:gravity="center"
+                android:text="แบต HV 112 เซลล์"
+                android:textColor="@color/ev_emerald"
+                android:textSize="12sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+
+        <!-- Hidden duplicate ELM327 read button (now centralized on tab 1: สุขภาพรถ · ECU) -->
+        <Button
+            android:id="@+id/btnReadElm327"
+            android:layout_width="0dp"
+            android:layout_height="0dp"
+            android:visibility="gone"
+            android:text="อ่านค่า ELM327" />
 
         <Button
             android:id="@+id/btnOpenCarScanner"
             android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="เปิด Car Scanner ELM OBD2 (โปรไฟล์ NETA V)" />
-
-        <Button
-            android:id="@+id/btnReadElm327"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="6dp"
-            android:text="อ่านค่า ELM327 Bluetooth (12V AT RV + BCU ms • Read-Only)" />
+            android:layout_height="44dp"
+            android:layout_marginTop="12dp"
+            android:background="@drawable/bg_tile_slate"
+            android:text="เปิด Car Scanner (ดูแรงดัน 112 เซลล์)"
+            android:textColor="@color/ev_cyan"
+            android:textSize="12sp"
+            android:textStyle="bold" />
 
         <TextView
             android:id="@+id/txtPackBanner"
@@ -29,8 +87,10 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="10dp"
             android:background="@drawable/bg_card_slate"
-            android:padding="10dp"
-            android:text="แพ็กแบตลูกใหญ่ (1P112S LFP): ยังไม่มีข้อมูล"
+            android:fontFamily="monospace"
+            android:lineSpacingExtra="4dp"
+            android:padding="12dp"
+            android:text="แพ็กแบตลูกใหญ่ (1P112S LFP): ยังไม่มีข้อมูลเซลล์จริง"
             android:textColor="@color/ev_text_primary"
             android:textSize="12sp" />
 
@@ -49,7 +109,7 @@
             android:layout_marginTop="6dp"
             android:text="แตะเซลล์เพื่อดู Cell # / แรงดัน / ส่วนต่าง mV"
             android:textColor="@color/ev_cyan"
-            android:textSize="13sp"
+            android:textSize="12sp"
             android:textStyle="bold" />
 
         <LinearLayout
@@ -61,18 +121,23 @@
             <Button
                 android:id="@+id/btnLoadSampleCells"
                 android:layout_width="0dp"
-                android:layout_height="wrap_content"
+                android:layout_height="40dp"
                 android:layout_weight="1"
-                android:layout_marginEnd="4dp"
-                android:text="ดูตัวอย่าง 112 เซลล์" />
+                android:layout_marginEnd="6dp"
+                android:background="@drawable/bg_tile_slate"
+                android:text="ดูตัวอย่าง 112 เซลล์"
+                android:textColor="@color/ev_text_primary"
+                android:textSize="12sp" />
 
             <Button
                 android:id="@+id/btnPasteCells"
                 android:layout_width="0dp"
-                android:layout_height="wrap_content"
+                android:layout_height="40dp"
                 android:layout_weight="1"
-                android:layout_marginStart="4dp"
-                android:text="วาง CSV เซลล์จริง" />
+                android:background="@drawable/bg_tile_slate"
+                android:text="วาง CSV เซลล์จริง"
+                android:textColor="@color/ev_cyan"
+                android:textSize="12sp" />
         </LinearLayout>
 
         <TextView
@@ -83,7 +148,7 @@
             android:letterSpacing="0.12"
             android:text="บันทึกล่าสุด"
             android:textColor="@color/ev_cyan"
-            android:textSize="12sp"
+            android:textSize="11sp"
             android:textStyle="bold" />
 
         <TextView
@@ -91,11 +156,14 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="6dp"
-            android:background="@drawable/bg_tile_slate"
+            android:background="@drawable/bg_card_slate"
+            android:fontFamily="monospace"
+            android:lineSpacingExtra="4dp"
             android:padding="12dp"
             android:textColor="@color/ev_text_primary"
-            android:textSize="12sp" />
+            android:textSize="11sp" />
 
+        <!-- Hidden legacy manual inputs preserved for compatibility -->
         <Button
             android:id="@+id/btnToggleManualBattery"
             android:layout_width="match_parent"
@@ -107,76 +175,71 @@
             android:id="@+id/layoutManualBatteryForm"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="6dp"
             android:orientation="vertical"
             android:visibility="gone">
 
-            <LinearLayout
+            <EditText
+                android:id="@+id/edt12v"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:orientation="horizontal">
+                android:inputType="numberDecimal" />
 
-                <EditText
-                    android:id="@+id/edt12v"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:hint="แบต 12V (V)"
-                    android:inputType="numberDecimal"
-                    android:textColor="@color/ev_text_primary"
-                    android:textColorHint="@color/ev_text_muted" />
-
-                <EditText
-                    android:id="@+id/edtSoh"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:hint="SOH %"
-                    android:inputType="numberDecimal"
-                    android:textColor="@color/ev_text_primary"
-                    android:textColorHint="@color/ev_text_muted" />
-            </LinearLayout>
-
-            <LinearLayout
+            <EditText
+                android:id="@+id/edtSoh"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="4dp"
-                android:orientation="horizontal">
+                android:inputType="numberDecimal" />
 
-                <EditText
-                    android:id="@+id/edtDeltaMv"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:hint="Delta mV"
-                    android:inputType="number"
-                    android:textColor="@color/ev_text_primary"
-                    android:textColorHint="@color/ev_text_muted" />
+            <EditText
+                android:id="@+id/edtDeltaMv"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:inputType="number" />
 
-                <EditText
-                    android:id="@+id/edtBcuMs"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:hint="BCU (ms)"
-                    android:inputType="number"
-                    android:textColor="@color/ev_text_primary"
-                    android:textColorHint="@color/ev_text_muted" />
-            </LinearLayout>
+            <EditText
+                android:id="@+id/edtBcuMs"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:inputType="number" />
 
             <CheckBox
                 android:id="@+id/chkReadyMode"
                 android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="รถอยู่โหมด Ready / กำลังชาร์จ (เกณฑ์ 13.2–14.8V)"
-                android:textColor="@color/ev_text_primary" />
+                android:layout_height="wrap_content" />
 
             <Button
                 android:id="@+id/btnSaveBatteryRecord"
                 android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="6dp"
-                android:text="บันทึกผลตรวจสุขภาพแบต" />
+                android:layout_height="wrap_content" />
+        </LinearLayout>
+
+        <!-- Clean Dark Footer Row -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:orientation="horizontal">
+
+            <Button
+                android:id="@+id/btnBatClearCells"
+                android:layout_width="0dp"
+                android:layout_height="42dp"
+                android:layout_weight="1"
+                android:layout_marginEnd="6dp"
+                android:background="@drawable/bg_tile_slate"
+                android:text="ล้างข้อมูลเซลล์"
+                android:textColor="@color/ev_amber"
+                android:textSize="12sp" />
+
+            <Button
+                android:id="@+id/btnBatClose"
+                android:layout_width="0dp"
+                android:layout_height="42dp"
+                android:layout_weight="1"
+                android:background="@drawable/bg_tile_slate"
+                android:text="ปิด"
+                android:textColor="@color/ev_text_secondary"
+                android:textSize="12sp" />
         </LinearLayout>
     </LinearLayout>
 </ScrollView>
