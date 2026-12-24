@@ -1103,8 +1103,13 @@ class MainActivity : AppCompatActivity() {
                 }
             }
 
+            val tripsForAnalysis = try {
+                dbHelper.getAllTrips().ifEmpty { prefs.getTripRecords() }
+            } catch (_: Exception) {
+                prefs.getTripRecords()
+            }
             val s = com.netav.safelauncher.util.TripAnalyticsAggregator.summarize(
-                trips = prefs.getTripRecords(),
+                trips = tripsForAnalysis,
                 maintLogs = prefs.getMaintenanceLogs(),
                 period = period,
                 batteryCapacityKwh = prefs.batteryCapacityKwh
