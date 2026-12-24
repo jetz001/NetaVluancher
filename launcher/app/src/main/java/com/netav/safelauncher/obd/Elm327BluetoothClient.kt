@@ -17,6 +17,12 @@ data class Elm327Snapshot(
     val deviceName: String = "",
     val aux12vVoltage: Double? = null,
     val bcuLatencyMs: Int? = null,
+    val hvSocPercent: Int? = null,
+    val packVoltageV: Double? = null,
+    val ecuTempC: Int? = null,
+    val ecuClock: String? = null,
+    val ecuPartNumber: String? = null,
+    val ecuSwVersion: String? = null,
     val adapterInfo: String = "",
     val statusMessage: String = ""
 )
@@ -33,7 +39,7 @@ class Elm327BluetoothClient(context: Context) {
     @Volatile
     private var socket: BluetoothSocket? = null
 
-    @SuppressLint("MissingPermission")
+        @SuppressLint("MissingPermission")
     fun listPairedDevices(): List<BluetoothDevice> {
         return try {
             val adapter = BluetoothAdapter.getDefaultAdapter() ?: return emptyList()
@@ -43,6 +49,121 @@ class Elm327BluetoothClient(context: Context) {
             CrashLogger.warn(appContext, "Cannot list paired BT devices", e)
             emptyList()
         }
+    }
+
+    /**
+     * Scans for nearby Classic BT OBD2/ELM327 adapters and auto-pairs with PIN "1234"
+     * via ACTION_PAIRING_REQUEST + setPin() (bypasses broken OEM head unit PIN dialogs).
+     */
+    @SuppressLint("MissingPermission")
+    fun scanAndPairObd2(
+        pin: String = "1234",
+        timeoutMs: Long = 20_000L,
+        onStatus: (String) -> Unit,
+        onPaired: (BluetoothDevice?) -> Unit
+    ) {
+        val adapter = BluetoothAdapter.getDefaultAdapter()
+        if (adapter == null || !adapter.isEnabled) {
+            onStatus("Bluetooth ปิดอยู่")
+            onPaired(null)
+            return
+        }
+        val mainHandler = android.os.Handler(android.os.Looper.getMainLooper())
+        var finished = false
+        var targetDevice: BluetoothDevice? = null
+
+        val receiver = object : android.content.BroadcastReceiver() {
+            override fun onReceive(context: Context?, intent: android.content.Intent?) {
+                if (finished) return
+                val action = intent?.action ?: return
+                val dev = intent.getParcelableExtra<BluetoothDevice>(BluetoothDevice.EXTRA_DEVICE)
+                when (action) {
+                    BluetoothDevice.ACTION_FOUND -> {
+                        val name = dev?.name ?: return
+                        if (isLikelyObd2Name(name) && targetDevice == null) {
+                            targetDevice = dev
+                            adapter.cancelDiscovery()
+                            onStatus("พบ $name (${dev.address}) — กำลังจับคู่ PIN $pin...")
+                            if (dev.bondState == BluetoothDevice.BOND_BONDED) {
+                                finish(dev, "จับคู่ $name อยู่แล้ว")
+                            } else {
+                                dev.createBond()
+                            }
+                        }
+                    }
+                    BluetoothDevice.ACTION_PAIRING_REQUEST -> {
+                        if (dev != null && (targetDevice?.address == dev.address || isLikelyObd2Name(dev.name ?: ""))) {
+                            try {
+                                dev.setPin(pin.toByteArray(Charsets.UTF_8))
+                                abortBroadcast()
+                                onStatus("ส่ง PIN $pin อัตโนมัติแล้ว...")
+                            } catch (e: Exception) {
+                                CrashLogger.warn(appContext, "setPin failed", e)
+                            }
+                        }
+                    }
+                    BluetoothDevice.ACTION_BOND_STATE_CHANGED -> {
+                        if (dev != null && targetDevice?.address == dev.address) {
+                            val state = intent.getIntExtra(BluetoothDevice.EXTRA_BOND_STATE, BluetoothDevice.ERROR)
+                            if (state == BluetoothDevice.BOND_BONDED) {
+                                finish(dev, "จับคู่ ${dev.name ?: dev.address} สำเร็จ!")
+                            } else if (state == BluetoothDevice.BOND_NONE) {
+                                finish(null, "จับคู่ไม่สำเร็จ (ลองเช็ก PIN/ไฟเลี้ยง OBD2)")
+                            }
+                        }
+                    }
+                }
+            }
+
+            fun finish(dev: BluetoothDevice?, msg: String) {
+                if (finished) return
+                finished = true
+                try {
+                    adapter.cancelDiscovery()
+                } catch (_: Exception) {
+                }
+                try {
+                    appContext.unregisterReceiver(this)
+                } catch (_: Exception) {
+                }
+                onStatus(msg)
+                onPaired(dev)
+            }
+        }
+
+        val filter = android.content.IntentFilter().apply {
+            addAction(BluetoothDevice.ACTION_FOUND)
+            addAction(BluetoothDevice.ACTION_PAIRING_REQUEST)
+            addAction(BluetoothDevice.ACTION_BOND_STATE_CHANGED)
+            priority = android.content.IntentFilter.SYSTEM_HIGH_PRIORITY
+        }
+        appContext.registerReceiver(receiver, filter)
+        adapter.cancelDiscovery()
+        adapter.startDiscovery()
+        onStatus("กำลังสแกนหา OBD2 / ELM327 (PIN $pin)...")
+
+        mainHandler.postDelayed({
+            if (!finished) {
+                finished = true
+                try {
+                    adapter.cancelDiscovery()
+                } catch (_: Exception) {
+                }
+                try {
+                    appContext.unregisterReceiver(receiver)
+                } catch (_: Exception) {
+                }
+                onStatus("ไม่พบ OBD2 ใน ${timeoutMs / 1000} วิ")
+                onPaired(null)
+            }
+        }, timeoutMs)
+    }
+
+    private fun isLikelyObd2Name(name: String): Boolean {
+        val u = name.uppercase()
+        return u.contains("OBD") || u.contains("ELM") || u.contains("VGATE") ||
+            u.contains("V-LINK") || u.contains("VLINK") || u.contains("ICAR") ||
+            u.contains("KONNWEI") || u.contains("VEEPEAK")
     }
 
     @SuppressLint("MissingPermission")
@@ -77,13 +198,44 @@ class Elm327BluetoothClient(context: Context) {
                 val latencyMs = (SystemClock.elapsedRealtime() - t0).toInt().coerceAtLeast(1)
                 val v12 = Elm327Parser.parseAtRvVoltage(rvRaw)
 
-                CrashLogger.info(appContext, "ELM327 read OK: ${device.name} v12=$v12 latency=${latencyMs}ms")
+                // Read verified Neta V UDS Mode 22 telemetry on 7E4 -> 7EA (strictly read-only)
+                var hvSoc: Int? = null
+                var packV: Double? = null
+                var ecuTemp: Int? = null
+                var ecuClock: String? = null
+                var partNo: String? = null
+                var swVer: String? = null
+                try {
+                    sendReadOnly(output, input, "AT H1", 500)
+                    sendReadOnly(output, input, "AT SP6", 600)
+                    sendReadOnly(output, input, "AT ST 32", 400)
+                    sendReadOnly(output, input, "AT SH 7E4", 400)
+                    hvSoc = Elm327Parser.parseHvSocPercent(sendReadOnly(output, input, "22F015", 600))
+                    packV = Elm327Parser.parseCandidatePackVoltage(sendReadOnly(output, input, "220113", 600))
+                    ecuTemp = Elm327Parser.parseCandidateTempC(sendReadOnly(output, input, "220106", 600))
+                    ecuClock = Elm327Parser.parseEcuClock(sendReadOnly(output, input, "22F020", 800))
+                    partNo = Elm327Parser.parseUdsAscii(sendReadOnly(output, input, "22F187", 800))
+                    swVer = Elm327Parser.parseUdsAscii(sendReadOnly(output, input, "22F180", 800))
+                } catch (e: Exception) {
+                    CrashLogger.warn(appContext, "ELM327 Mode 22 optional read skipped", e)
+                }
+
+                CrashLogger.info(
+                    appContext,
+                    "ELM327 read OK: ${device.name} v12=$v12 soc=$hvSoc% packV=$packV temp=${ecuTemp}C latency=${latencyMs}ms"
+                )
                 onResult(
                     Elm327Snapshot(
                         connected = true,
                         deviceName = device.name ?: device.address,
                         aux12vVoltage = v12,
                         bcuLatencyMs = latencyMs,
+                        hvSocPercent = hvSoc,
+                        packVoltageV = packV,
+                        ecuTempC = ecuTemp,
+                        ecuClock = ecuClock,
+                        ecuPartNumber = partNo,
+                        ecuSwVersion = swVer,
                         adapterInfo = info.lineSequence().firstOrNull()?.trim().orEmpty(),
                         statusMessage = "อ่านค่าสำเร็จ (Read-Only)"
                     )
@@ -96,6 +248,80 @@ class Elm327BluetoothClient(context: Context) {
                         statusMessage = "เชื่อมต่อ ELM327 ไม่สำเร็จ: ${e.message ?: e.javaClass.simpleName}"
                     )
                 )
+            } finally {
+                try {
+                    localSocket?.close()
+                } catch (_: Exception) {
+                }
+                socket = null
+            }
+        }
+    }
+
+    /**
+     * Safe Read-Only UDS Mode 22 probe across common EV BMS/VCU CAN headers.
+     * Strictly uses Elm327Parser.isReadOnlyCommand() — never writes/resets/clears ECUs.
+     */
+    @SuppressLint("MissingPermission")
+    fun probeBmsMode22ReadOnly(
+        deviceAddress: String,
+        onProgress: (String) -> Unit,
+        onComplete: (List<String>) -> Unit
+    ) {
+        executor.execute {
+            val hits = mutableListOf<String>()
+            var localSocket: BluetoothSocket? = null
+            try {
+                val adapter = BluetoothAdapter.getDefaultAdapter()
+                    ?: throw IllegalStateException("จอนี้ไม่มี Bluetooth adapter")
+                val device = adapter.getRemoteDevice(deviceAddress)
+                localSocket = device.createRfcommSocketToServiceRecord(SPP_UUID)
+                adapter.cancelDiscovery()
+                localSocket.connect()
+                socket = localSocket
+                val input = localSocket.inputStream
+                val output = localSocket.outputStream
+
+                sendReadOnly(output, input, "AT E0", 600)
+                sendReadOnly(output, input, "AT L0", 600)
+                sendReadOnly(output, input, "AT S0", 600)
+                sendReadOnly(output, input, "AT H1", 600)
+                sendReadOnly(output, input, "AT SP6", 800)
+
+                // Phase 1: Deep read-only DID sweep on confirmed Neta V ECU (7E4 -> 7EA, S11-2108010BA)
+                // We already mapped 0101..0122! Now sweep 0123..019F, 0200..0220, 1001..1020 to find SOC/SOH/112 cells.
+                onProgress("สแกน 7E4 ช่วง 2 (0123–019F, 0200–0220, 1001–1020)...")
+                sendReadOnly(output, input, "AT ST 19", 500)
+                sendReadOnly(output, input, "AT SH 7E4", 500)
+
+                val dids7e4 = buildList {
+                    for (n in 0x0123..0x019F) add(String.format("22%04X", n))
+                    for (n in 0x0200..0x0220) add(String.format("22%04X", n))
+                    for (n in 0x1001..0x1020) add(String.format("22%04X", n))
+                    for (n in 0xF001..0xF020) add(String.format("22%04X", n))
+                }
+
+                for (did in dids7e4) {
+                    val raw = sendReadOnly(output, input, did, 450)
+                        .replace("\r", " ")
+                        .replace("\n", " ")
+                        .replace(">", "")
+                        .trim()
+                    val upper = raw.uppercase()
+                    if (raw.isEmpty() || upper.contains("NO DATA") || upper.contains("ERROR") || upper.contains("UNABLE")) continue
+                    // Skip standard NRC 31 (requestOutOfRange) to keep results clean
+                    if (upper.replace(" ", "").contains("7F2231")) continue
+                    val line = "[7E4 $did] => $raw"
+                    hits.add(line)
+                    CrashLogger.info(appContext, "BMS_RANGE2: $line")
+                }
+
+                CrashLogger.info(appContext, "BMS_RANGE2 DONE: ${hits.size} hits")
+                onComplete(hits)
+            } catch (e: Exception) {
+                CrashLogger.warn(appContext, "BMS_PROBE failed", e)
+                hits.add("ERROR: ${e.message ?: e.javaClass.simpleName}")
+                onComplete(hits)
             } finally {
                 try {
                     localSocket?.close()

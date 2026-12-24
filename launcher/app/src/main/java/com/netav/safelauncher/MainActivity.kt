@@ -1239,6 +1239,10 @@ class MainActivity : AppCompatActivity() {
                 refreshBatterySummary()
             }
         }
+        view.findViewById<View>(R.id.btnAppsVehicleHealthIcon).setOnClickListener {
+            dialog.dismiss()
+            SafeDialogs.showVehicleHealthDialog(this, prefs)
+        }
         view.findViewById<View>(R.id.btnAppsSystemSettingsIcon).setOnClickListener {
             dialog.dismiss()
             openSystemOrCarSettings()

@@ -1,0 +1,135 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:background="@drawable/bg_glass_dialog">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:padding="18dp">
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:fontFamily="monospace"
+            android:letterSpacing="0.14"
+            android:text="VEHICLE HEALTH · NETA V (7E4/7EA)"
+            android:textColor="@color/ev_cyan"
+            android:textSize="10sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
+            android:text="สุขภาพรถ &amp; ECU (Read-Only)"
+            android:textColor="@color/ev_text_primary"
+            android:textSize="19sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/txtVehStatusBanner"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:background="@drawable/bg_card_slate"
+            android:fontFamily="monospace"
+            android:lineSpacingExtra="5dp"
+            android:padding="12dp"
+            android:text="กดปุ่มด้านล่างเพื่ออ่านค่าสดจากรถผ่าน ELM327"
+            android:textColor="@color/ev_text_primary"
+            android:textSize="12sp" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:orientation="horizontal">
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:layout_marginEnd="6dp"
+                android:background="@drawable/bg_tile_slate"
+                android:orientation="vertical"
+                android:padding="10dp">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:fontFamily="monospace"
+                    android:text="HV SOC (22F015)"
+                    android:textColor="@color/ev_text_muted"
+                    android:textSize="9sp" />
+
+                <TextView
+                    android:id="@+id/txtVehSoc"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="2dp"
+                    android:text="--%"
+                    android:textColor="@color/ev_emerald"
+                    android:textSize="22sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:background="@drawable/bg_tile_slate"
+                android:orientation="vertical"
+                android:padding="10dp">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:fontFamily="monospace"
+                    android:text="แบต 12V (AT RV)"
+                    android:textColor="@color/ev_text_muted"
+                    android:textSize="9sp" />
+
+                <TextView
+                    android:id="@+id/txtVeh12v"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="2dp"
+                    android:text="-- V"
+                    android:textColor="@color/ev_cyan"
+                    android:textSize="22sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <Button
+            android:id="@+id/btnVehReadNow"
+            android:layout_width="match_parent"
+            android:layout_height="44dp"
+            android:layout_marginTop="12dp"
+            android:background="@drawable/bg_tile_emerald"
+            android:text="อ่านค่าจากรถทันที (OBD2 Read-Only)"
+            android:textColor="@color/ev_emerald"
+            android:textStyle="bold" />
+
+        <Button
+            android:id="@+id/btnVehProbeBms"
+            android:layout_width="match_parent"
+            android:layout_height="42dp"
+            android:layout_marginTop="8dp"
+            android:background="@drawable/bg_tile_slate"
+            android:text="สแกน BMS Mode 22 เชิงลึก (Read-Only)"
+            android:textColor="@color/ev_text_primary" />
+
+        <Button
+            android:id="@+id/btnVehClose"
+            android:layout_width="match_parent"
+            android:layout_height="42dp"
+            android:layout_marginTop="8dp"
+            android:background="@drawable/bg_tile_slate"
+            android:text="ปิด"
+            android:textColor="@color/ev_text_secondary" />
+    </LinearLayout>
+</ScrollView>

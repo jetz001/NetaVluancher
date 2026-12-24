@@ -420,19 +420,97 @@ object SafeDialogs {
         btnReadElm.setOnClickListener {
             val client = Elm327BluetoothClient(context)
             val devices = client.listPairedDevices()
-            if (devices.isEmpty()) {
-                client.release()
-                Toast.makeText(
-                    context,
-                    "ไม่พบ ELM327 ที่จับคู่ Bluetooth — ไปจับคู่ใน Settings ก่อน",
-                    Toast.LENGTH_LONG
-                ).show()
-                return@setOnClickListener
+            val obdPaired = devices.filter {
+                val n = (it.name ?: "").uppercase()
+                n.contains("OBD") || n.contains("ELM") || n.contains("VGATE") || n.contains("VLINK") || n.contains("V-LINK") || n.contains("ICAR")
             }
-            val names = devices.map { "${it.name ?: "BT Device"} (${it.address})" }.toTypedArray()
+            val options = mutableListOf<String>()
+            devices.forEach { options.add("${it.name ?: "BT Device"} (${it.address})") }
+            options.add("🔎 สแกน & จับคู่ OBD2 อัตโนมัติ (PIN 1234)")
+            if (obdPaired.isNotEmpty()) {
+                options.add("🧪 สแกน BMS Mode 22 (Read-Only) จาก ${obdPaired.first().name ?: "OBD2"}")
+            }
+
             AlertDialog.Builder(context, android.R.style.Theme_DeviceDefault_Dialog_Alert)
-                .setTitle("เลือกหัวอ่าน ELM327 (Read-Only)")
-                .setItems(names) { _, which ->
+                .setTitle(if (obdPaired.isNotEmpty()) "เลือกหัวอ่าน ELM327 (Read-Only)" else "จับคู่ / เลือกหัวอ่าน ELM327")
+                .setItems(options.toTypedArray()) { _, which ->
+                    if (obdPaired.isNotEmpty() && which == devices.size + 1) {
+                        val target = obdPaired.first()
+                        Toast.makeText(context, "กำลังสแกน BMS เชิงลึก Read-Only (รอ ~20 วิ)...", Toast.LENGTH_LONG).show()
+                        client.probeBmsMode22ReadOnly(
+                            target.address,
+                            onProgress = { msg ->
+                                (context as? android.app.Activity)?.runOnUiThread {
+                                    Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+                                }
+                            },
+                            onComplete = { hits ->
+                                (context as? android.app.Activity)?.runOnUiThread {
+                                    val body = if (hits.isEmpty()) {
+                                        "ไม่พบ PID เพิ่มเติมในรอบนี้"
+                                    } else {
+                                        hits.joinToString("\n")
+                                    }
+                                    AlertDialog.Builder(context, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+                                        .setTitle("ผลสแกน BMS เชิงลึก (${hits.size} รายการ)")
+                                        .setMessage(body)
+                                        .setPositiveButton("ปิด", null)
+                                        .show()
+                                    client.release()
+                                } ?: client.release()
+                            }
+                        )
+                        return@setItems
+                    }
+                    if (which == devices.size) {
+                        client.scanAndPairObd2(
+                            pin = "1234",
+                            onStatus = { msg ->
+                                (context as? android.app.Activity)?.runOnUiThread {
+                                    Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+                                }
+                            },
+                            onPaired = { paired ->
+                                (context as? android.app.Activity)?.runOnUiThread {
+                                    if (paired != null) {
+                                        client.readSnapshotOnce(paired.address) { snap ->
+                                            (context as? android.app.Activity)?.runOnUiThread {
+                                                if (snap.connected) {
+                                                    snap.aux12vVoltage?.let { edt12v.setText(String.format(Locale.US, "%.2f", it)) }
+                                                    snap.bcuLatencyMs?.let { edtBcu.setText(it.toString()) }
+                                                    prefs.addBatteryHealthRecord(
+                                                        BatteryHealthRecord(
+                                                            timestampMs = System.currentTimeMillis(),
+                                                            aux12vVoltage = snap.aux12vVoltage,
+                                                            isReadyOrCharging = chkReady.isChecked,
+                                                            hvSohPercent = null,
+                                                            hvDeltaMv = null,
+                                                            hvTempC = null,
+                                                            bcuLatencyMs = snap.bcuLatencyMs,
+                                                            notes = "ELM327 ${snap.deviceName}"
+                                                        )
+                                                    )
+                                                    refreshHistory()
+                                                    onSummaryUpdated()
+                                                    Toast.makeText(
+                                                        context,
+                                                        "เชื่อมต่อสำเร็จ! 12V=${snap.aux12vVoltage ?: "--"}V | latency=${snap.bcuLatencyMs ?: "--"}ms",
+                                                        Toast.LENGTH_LONG
+                                                    ).show()
+                                                } else {
+                                                    Toast.makeText(context, snap.statusMessage, Toast.LENGTH_LONG).show()
+                                                }
+                                                client.release()
+                                            } ?: client.release()
+                                        }
+                                    } else {
+                                        client.release()
+                                    }
+                                }
+                            }
+                        )
+                        return@setItems
+                    }
                     val target = devices[which]
                     Toast.makeText(context, "กำลังอ่านค่าจาก ${target.name ?: target.address}...", Toast.LENGTH_SHORT).show()
                     client.readSnapshotOnce(target.address) { snap ->
@@ -456,7 +534,7 @@ object SafeDialogs {
                                 onSummaryUpdated()
                                 Toast.makeText(
                                     context,
-                                    "อ่านและบันทึกแล้ว: 12V=${snap.aux12vVoltage ?: "--"}V | latency=${snap.bcuLatencyMs ?: "--"}ms",
+                                    "อ่านและบันทึกแล้ว: SOC=${snap.hvSocPercent ?: "--"}% | 12V=${snap.aux12vVoltage ?: "--"}V | latency=${snap.bcuLatencyMs ?: "--"}ms",
                                     Toast.LENGTH_LONG
                                 ).show()
                             } else {
@@ -942,6 +1020,112 @@ object SafeDialogs {
             dialog.dismiss()
         }
 
+        dialog.show()
+    }
+
+    fun showVehicleHealthDialog(
+        context: Context,
+        prefs: SafeLauncherPrefs
+    ) {
+        val view = LayoutInflater.from(context).inflate(R.layout.dialog_vehicle_health, null)
+        val txtBanner = view.findViewById<TextView>(R.id.txtVehStatusBanner)
+        val txtSoc = view.findViewById<TextView>(R.id.txtVehSoc)
+        val txt12v = view.findViewById<TextView>(R.id.txtVeh12v)
+        val btnReadNow = view.findViewById<Button>(R.id.btnVehReadNow)
+        val btnProbe = view.findViewById<Button>(R.id.btnVehProbeBms)
+        val btnClose = view.findViewById<Button>(R.id.btnVehClose)
+
+        val dialog = AlertDialog.Builder(context)
+            .setView(view)
+            .create()
+        dialog.window?.setBackgroundDrawableResource(android.R.color.transparent)
+
+        fun pickObdAddress(client: Elm327BluetoothClient): android.bluetooth.BluetoothDevice? {
+            val paired = client.listPairedDevices()
+            return paired.firstOrNull {
+                val n = (it.name ?: "").uppercase()
+                n.contains("OBD") || n.contains("ELM") || n.contains("VGATE") || n.contains("VLINK") || n.contains("V-LINK") || n.contains("ICAR")
+            } ?: paired.firstOrNull()
+        }
+
+        btnReadNow.setOnClickListener {
+            val client = Elm327BluetoothClient(context)
+            val dev = pickObdAddress(client)
+            if (dev == null) {
+                Toast.makeText(context, "ยังไม่พบ OBD2 ที่จับคู่ไว้ (จับคู่ได้ในหน้า สุขภาพแบต)", Toast.LENGTH_LONG).show()
+                client.release()
+                return@setOnClickListener
+            }
+            txtBanner.text = "กำลังอ่านค่าสดจาก ${dev.name ?: dev.address} (7E4/7EA Read-Only)..."
+            client.readSnapshotOnce(dev.address) { snap ->
+                (context as? android.app.Activity)?.runOnUiThread {
+                    if (snap.connected) {
+                        txtSoc.text = snap.hvSocPercent?.let { "$it%" } ?: "--%"
+                        txt12v.text = snap.aux12vVoltage?.let { String.format(Locale.US, "%.2f V", it) } ?: "-- V"
+                        val v12Status = BatteryHealthEvaluator.statusLabelThai(
+                            BatteryHealthEvaluator.evaluateAux12v(snap.aux12vVoltage, true)
+                        )
+                        txtBanner.text = buildString {
+                            appendLine("ECU        : ${snap.ecuPartNumber ?: "S11-2108010BA"} (SW ${snap.ecuSwVersion ?: "--"})")
+                            appendLine("12V Aux    : ${snap.aux12vVoltage?.let { String.format(Locale.US, "%.2f V", it) } ?: "--"} ($v12Status)")
+                            appendLine("BCU Latency: ${snap.bcuLatencyMs ?: "--"} ms")
+                            appendLine("HV SOC     : ${snap.hvSocPercent?.let { "$it%" } ?: "--"} (22F015 ✓ ยืนยันตรงหน้าปัด)")
+                            appendLine("Pack V (*) : ${snap.packVoltageV?.let { String.format(Locale.US, "%.1f V", it) } ?: "--"} (220113 รอเทียบ)")
+                            appendLine("Temp (*)   : ${snap.ecuTempC?.let { "$it°C" } ?: "--"} (220106 รอเทียบ)")
+                            append("ECU Clock  : ${snap.ecuClock ?: "--"} (22F020 ✓)")
+                        }
+                        prefs.addBatteryHealthRecord(
+                            BatteryHealthRecord(
+                                timestampMs = System.currentTimeMillis(),
+                                aux12vVoltage = snap.aux12vVoltage,
+                                isReadyOrCharging = true,
+                                hvSohPercent = null,
+                                hvDeltaMv = null,
+                                hvTempC = snap.ecuTempC?.toDouble(),
+                                bcuLatencyMs = snap.bcuLatencyMs,
+                                notes = "ELM327 SOC=${snap.hvSocPercent ?: "--"}%"
+                            )
+                        )
+                    } else {
+                        txtBanner.text = snap.statusMessage
+                    }
+                    client.release()
+                } ?: client.release()
+            }
+        }
+
+        btnProbe.setOnClickListener {
+            val client = Elm327BluetoothClient(context)
+            val dev = pickObdAddress(client)
+            if (dev == null) {
+                Toast.makeText(context, "ยังไม่พบ OBD2 ที่จับคู่ไว้", Toast.LENGTH_LONG).show()
+                client.release()
+                return@setOnClickListener
+            }
+            txtBanner.text = "กำลังสแกน BMS Mode 22 เชิงลึก (Read-Only)..."
+            client.probeBmsMode22ReadOnly(
+                dev.address,
+                onProgress = { msg ->
+                    (context as? android.app.Activity)?.runOnUiThread {
+                        txtBanner.text = msg
+                    }
+                },
+                onComplete = { hits ->
+                    (context as? android.app.Activity)?.runOnUiThread {
+                        val body = if (hits.isEmpty()) "ไม่พบ PID เพิ่มเติมในรอบนี้" else hits.joinToString("\n")
+                        txtBanner.text = "สแกนเสร็จสิ้น (${hits.size} รายการ)"
+                        AlertDialog.Builder(context, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+                            .setTitle("ผลสแกน BMS เชิงลึก (${hits.size} รายการ)")
+                            .setMessage(body)
+                            .setPositiveButton("ปิด", null)
+                            .show()
+                        client.release()
+                    } ?: client.release()
+                }
+            )
+        }
+
+        btnClose.setOnClickListener { dialog.dismiss() }
         dialog.show()
     }
 }

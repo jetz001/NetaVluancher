@@ -38,4 +38,16 @@ class Elm327ParserTest {
         assertEquals(listOf(0x0C, 0xD4), bytes)
         assertTrue(Elm327Parser.parseUdsMode22Bytes("7F 22 31").isEmpty())
     }
+
+    @Test
+    fun netaVRealResponses_decodeAccurately() {
+        assertTrue(Elm327Parser.isReadOnlyCommand("AT ST 19"))
+        assertTrue(Elm327Parser.isReadOnlyCommand("AT SH 7E4"))
+        assertEquals(44, Elm327Parser.parseHvSocPercent("7EA0462F0152C"))
+        assertEquals(361.9, Elm327Parser.parseCandidatePackVoltage("7EA056201130E23")!!, 0.01)
+        assertEquals(29, Elm327Parser.parseCandidateTempC("7EA046201061D"))
+        assertEquals("2026-12-24 12:39:44", Elm327Parser.parseEcuClock("7EA100A62F02007EA0C 7EA21180C272C000000"))
+        assertEquals("00.00.29", Elm327Parser.parseUdsAscii("7EA100B62F18030302E 7EA2130302E32390000"))
+        assertEquals("S11-2108010BA", Elm327Parser.parseUdsAscii("7EA101062F187533131 7EA212D323130383031 7EA2230424100000000"))
+    }
 }
