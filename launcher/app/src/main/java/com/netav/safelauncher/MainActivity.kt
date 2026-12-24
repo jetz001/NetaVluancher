@@ -208,6 +208,7 @@ class MainActivity : AppCompatActivity() {
                 }
                 speedGauge.update(uLoc.speed * 3.6f, HealthStatus.NORMAL)
                 refreshStatusPill()
+                renderLiveLocationLine()
                 ReverseGeocoder.lookupPlaceThai(uLoc.latitude, uLoc.longitude) { place ->
                     lastPlaceText = place
                     runOnUiThread { renderLiveLocationLine() }
@@ -548,6 +549,9 @@ class MainActivity : AppCompatActivity() {
         }
         findViewById<View>(R.id.btnOpenApps).setOnClickListener {
             showAllAppsDialog()
+        }
+        findViewById<View>(R.id.btnQuickHealthPill).setOnClickListener {
+            openUnifiedHealth(false)
         }
         findViewById<View>(R.id.btnQuickMapsPill).setOnClickListener {
             val mapsPkg = repo.detectMapsPackage(prefs.boundMapsPackage, allApps)
@@ -1332,6 +1336,19 @@ class MainActivity : AppCompatActivity() {
         dialog.show()
     }
 
+    private fun openUnifiedHealth(startOnCells: Boolean) {
+        if (startOnCells) {
+            SafeDialogs.showBatteryHealthDialog(
+                this, prefs, repo, allApps,
+                onOpenVehicleHealth = { openUnifiedHealth(false) }
+            ) { refreshBatterySummary() }
+        } else {
+            SafeDialogs.showVehicleHealthDialog(this, prefs) {
+                openUnifiedHealth(true)
+            }
+        }
+    }
+
     private fun openSystemOrCarSettings() {
         val pkg = repo.detectCarSettingsPackage(prefs.boundCarSettingsPackage, allApps)
         if (pkg != null) {
@@ -1353,18 +1370,6 @@ class MainActivity : AppCompatActivity() {
             .setView(view)
             .create()
         dialog.window?.setBackgroundDrawableResource(android.R.color.transparent)
-        fun openUnifiedHealth(startOnCells: Boolean) {
-            if (startOnCells) {
-                SafeDialogs.showBatteryHealthDialog(
-                    this, prefs, repo, allApps,
-                    onOpenVehicleHealth = { openUnifiedHealth(false) }
-                ) { refreshBatterySummary() }
-            } else {
-                SafeDialogs.showVehicleHealthDialog(this, prefs) {
-                    openUnifiedHealth(true)
-                }
-            }
-        }
         view.findViewById<View>(R.id.btnAppsBatteryIcon).setOnClickListener {
             dialog.dismiss()
             openUnifiedHealth(false)
@@ -1579,9 +1584,23 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun renderLiveLocationLine() {
-        if (lastPlaceText.isBlank()) return
         val wx = if (prefs.weatherBadgeEnabled && lastWeatherBadge.isNotBlank()) " · $lastWeatherBadge" else ""
-        txtLiveLocation.text = "⌖ $lastPlaceText$wx"
+        if (lastPlaceText.isNotBlank()) {
+            txtLiveLocation.text = "⌖ $lastPlaceText$wx"
+            return
+        }
+        val loc = lastGpsSnapshot.lastLocation
+        if (loc != null) {
+            val sats = if (lastGpsSnapshot.satellitesUsed > 0) " · ${lastGpsSnapshot.satellitesUsed} ดาว" else ""
+            txtLiveLocation.text = String.format(
+                Locale.US,
+                "⌖ %.4f, %.4f (GPS%s · ออฟไลน์)%s",
+                loc.latitude,
+                loc.longitude,
+                sats,
+                wx
+            )
+        }
     }
 
     private fun maybeNotifyRainHeadlight() {
