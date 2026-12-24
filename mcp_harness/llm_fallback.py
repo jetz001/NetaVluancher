@@ -632,9 +632,20 @@ def resolve_with_fallback(
     post_fn: Callable[..., dict[str, Any]] = _http_post_json,
     get_fn: Callable[..., dict[str, Any]] = _http_get_json,
 ) -> dict[str, Any]:
-    """Run NVIDIA NIM (single-key auto-discover) -> OpenRouter -> Gemini -> Local MCP router with short-term RAM."""
+    """Run Gemini Flash-Lite (fastest TPS for Thai voice) -> NVIDIA NIM -> OpenRouter -> Local MCP router with short-term RAM."""
     fallback_trace: list[str] = []
     prompt_with_ram = _get_memory_context() + prompt
+
+    gem_key = os.environ.get("GEMINI_API_KEY", "").strip()
+    if gem_key:
+        gem_model = os.environ.get("GEMINI_MODEL", DEFAULT_GEMINI_MODEL).strip() or DEFAULT_GEMINI_MODEL
+        try:
+            res = call_gemini(prompt_with_ram, gem_key, model=gem_model, post_fn=post_fn)
+            res["fallback_trace"] = fallback_trace
+            _remember_turn(prompt, res.get("reply", ""))
+            return res
+        except Exception as exc:
+            fallback_trace.append(f"gemini:{gem_model}: {exc}")
 
     nv_key = os.environ.get("NVIDIA_API_KEY", "").strip()
     if nv_key:
@@ -659,17 +670,6 @@ def resolve_with_fallback(
             return res
         except Exception as exc:
             fallback_trace.append(str(exc))
-
-    gem_key = os.environ.get("GEMINI_API_KEY", "").strip()
-    if gem_key:
-        gem_model = os.environ.get("GEMINI_MODEL", DEFAULT_GEMINI_MODEL).strip() or DEFAULT_GEMINI_MODEL
-        try:
-            res = call_gemini(prompt_with_ram, gem_key, model=gem_model, post_fn=post_fn)
-            res["fallback_trace"] = fallback_trace
-            _remember_turn(prompt, res.get("reply", ""))
-            return res
-        except Exception as exc:
-            fallback_trace.append(f"gemini:{gem_model}: {exc}")
 
     tool_name, reply, data = local_router_fn(prompt, device)
     _remember_turn(prompt, reply)

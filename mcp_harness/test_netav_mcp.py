@@ -141,7 +141,7 @@ class NetaVMcpHarnessTest(unittest.TestCase):
             )
             self.assertEqual(res["provider"], "gemini:gemini-3.5-flash-lite")
             self.assertEqual(res["reply"], "ตอบจาก Gemini สำรองครับ")
-            self.assertTrue(len(res["fallback_trace"]) == 1)
+            self.assertEqual(len(res["fallback_trace"]), 0)
 
         with patch.dict(os.environ, {"OPENROUTER_API_KEY": "", "GEMINI_API_KEY": ""}, clear=False):
             res_local = llm_fallback.resolve_with_fallback(
