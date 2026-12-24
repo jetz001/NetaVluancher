@@ -146,7 +146,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:fontFamily="monospace"
-                    android:text="PACK V · 220113"
+                    android:text="BUS V* · 220113"
                     android:textColor="@color/ev_text_muted"
                     android:textSize="9sp" />
 

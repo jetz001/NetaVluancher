@@ -100,7 +100,7 @@ object Elm327Parser {
         return if (km in 0.0..600.0) km else null
     }
 
-    /** Candidate pack voltage from Neta V 220113 (0x0E23 = 3619 -> 361.9V). Flat LFP curve across 44–75% SOC. */
+    /** Reference HV voltage from Neta V 220113 (0x0E23 = 3619 -> 361.9V). Note: cluster/VCU total V was 373.5V at 75% SOC. */
     fun parseCandidatePackVoltage(raw: String?): Double? {
         val bytes = parseUdsMode22Bytes(raw)
         if (bytes.size < 2) return null
@@ -155,7 +155,7 @@ object NetaVPidProfile {
         NetaVCusPidConfig("Adapter Identity", "AT I", "Checks ELM327 chip / clone version"),
         NetaVCusPidConfig("HV Battery SOC %", "22F015", "Verified exact match (44% -> 43% -> 75%) on 7E4 -> 7EA"),
         NetaVCusPidConfig("Estimated Range (km)", "220114", "Verified exact match (raw/10: 180.2~179km, 297.0~296km)"),
-        NetaVCusPidConfig("Pack Voltage (LFP)", "220113", "0x0E23 -> 361.9V (raw/10, flat 112S LFP curve)"),
+        NetaVCusPidConfig("Reference HV Voltage", "220113", "0x0E23 -> 361.9V (flat curve; not VCU total 373.5V)"),
         NetaVCusPidConfig("Temp C (Candidate)", "220106", "0x1D -> 29°C (cross-check vs cluster)"),
         NetaVCusPidConfig("ECU Clock (RTC)", "22F020", "Verified exact RTC (YYYY-MM-DD HH:mm:ss)"),
         NetaVCusPidConfig("ECU Part Number", "22F187", "S11-2108010BA"),

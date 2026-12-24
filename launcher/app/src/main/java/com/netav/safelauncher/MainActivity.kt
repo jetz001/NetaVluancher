@@ -45,6 +45,10 @@ class MainActivity : AppCompatActivity() {
     private lateinit var voiceRecorder: VoiceRecorderHelper
     private val liveTripTracker = com.netav.safelauncher.util.LiveTripTracker()
     private var tripStartSocPercent: Int? = null
+    private var lastCheckpointDistKm: Double = 0.0
+    private var lastCheckpointTimeMs: Long = 0L
+    private var lastCheckpointSoc: Int? = null
+    private var checkpointInFlight: Boolean = false
     private var userStoppedTripThisSession: Boolean = false
     private var tripTickRunnable: Runnable? = null
     private var activeDashboardUpdater: (() -> Unit)? = null
@@ -602,6 +606,10 @@ class MainActivity : AppCompatActivity() {
 
     private fun captureTripStartSocFromObd() {
         tripStartSocPercent = null
+        lastCheckpointDistKm = 0.0
+        lastCheckpointTimeMs = android.os.SystemClock.elapsedRealtime()
+        lastCheckpointSoc = null
+        checkpointInFlight = false
         val elmClient = com.netav.safelauncher.obd.Elm327BluetoothClient(this)
         val obdTarget = findPairedObdDevice(elmClient)
         if (obdTarget == null) {
@@ -612,10 +620,71 @@ class MainActivity : AppCompatActivity() {
             runOnUiThread {
                 if (snap.connected && snap.hvSocPercent != null) {
                     tripStartSocPercent = snap.hvSocPercent
+                    lastCheckpointSoc = snap.hvSocPercent
                     CrashLogger.info(this, "Auto-Trip start SOC=${snap.hvSocPercent}% (22F015)")
                 }
                 elmClient.release()
             }
+        }
+    }
+
+    /**
+     * Zero-bloat GPS checkpoint: saves ONLY calculated segment summaries (never raw 1Hz lat/lon rows)
+     * every >= 1.0 km OR >= 5 min (with >= 0.2 km moved) to update EV efficiency live in SQLite.
+     */
+    private fun maybeSaveGpsCheckpoint(live: com.netav.safelauncher.util.LiveTripState) {
+        if (checkpointInFlight) return
+        val now = android.os.SystemClock.elapsedRealtime()
+        val deltaKm = live.distanceKm - lastCheckpointDistKm
+        val elapsedMs = now - lastCheckpointTimeMs
+        val shouldSave = deltaKm >= 1.0 || (elapsedMs >= 5 * 60_000L && deltaKm >= 0.2)
+        if (!shouldSave) return
+
+        checkpointInFlight = true
+        val snapDist = live.distanceKm
+        val startSoc = lastCheckpointSoc
+        val elmClient = com.netav.safelauncher.obd.Elm327BluetoothClient(this)
+        val obdTarget = findPairedObdDevice(elmClient)
+
+        fun commitSegment(endSoc: Int?) {
+            val s = (startSoc ?: endSoc ?: 0).toDouble()
+            val e = (endSoc ?: startSoc ?: 0).toDouble()
+            val useS = if (s > e) s else 0.0
+            val useE = if (s > e) e else 0.0
+            prefs.addTripRecord(
+                com.netav.safelauncher.data.TripEfficiencyRecord(
+                    timestampMs = System.currentTimeMillis(),
+                    label = if (useS > useE) "GPS+OBD Seg" else "GPS Seg",
+                    socStartPercent = useS,
+                    socEndPercent = useE,
+                    distanceKm = deltaKm,
+                    batteryCapacityKwh = prefs.batteryCapacityKwh,
+                    tariffId = prefs.selectedTariffId,
+                    bahtPerKwh = prefs.getCurrentTariffRate()
+                )
+            )
+            lastCheckpointDistKm = snapDist
+            lastCheckpointTimeMs = now
+            if (endSoc != null) lastCheckpointSoc = endSoc
+            checkpointInFlight = false
+            refreshHeroEfficiency()
+            CrashLogger.info(
+                this,
+                String.format(Locale.US, "GPS checkpoint saved: +%.2f km (SOC %s->%s)", deltaKm, startSoc ?: "--", endSoc ?: "--")
+            )
+        }
+
+        if (obdTarget != null) {
+            elmClient.readSnapshotOnce(obdTarget.address) { snap ->
+                runOnUiThread {
+                    val endSoc = if (snap.connected) snap.hvSocPercent else null
+                    commitSegment(endSoc)
+                    elmClient.release()
+                }
+            }
+        } else {
+            elmClient.release()
+            commitSegment(null)
         }
     }
 
@@ -693,6 +762,7 @@ class MainActivity : AppCompatActivity() {
             btnTripToggle.text = "■ จบทริป"
             btnTripToggle.setBackgroundResource(R.drawable.bg_tile_slate)
             btnTripToggle.setTextColor(android.graphics.Color.parseColor("#FF6A3D"))
+            maybeSaveGpsCheckpoint(live)
         } else {
             val effStr = if (avgKmPerKwh > 0.0) String.format(Locale.US, "%.2f km/kWh", avgKmPerKwh) else "-- km/kWh"
             txtTripSummaryStrip.text = String.format(
@@ -761,7 +831,11 @@ class MainActivity : AppCompatActivity() {
         }
 
         fun saveTripRecord(startSoc: Int?, endSoc: Int?): String {
-            if (finished.distanceKm <= 0.0) return "ไม่มีระยะทางจาก GPS — ไม่บันทึกทริปว่าง"
+            val remainingKm = (finished.distanceKm - lastCheckpointDistKm).coerceAtLeast(0.0)
+            if (remainingKm <= 0.05) {
+                return if (finished.distanceKm > 0.05) "✓ บันทึกระยะทาง GPS ครบทุกช่วงแล้ว (${String.format(Locale.US, "%.2f", finished.distanceKm)} กม.)"
+                else "ไม่มีระยะทางจาก GPS — ไม่บันทึกทริปว่าง"
+            }
             val s = (startSoc ?: endSoc ?: 0).toDouble()
             val e = (endSoc ?: startSoc ?: 0).toDouble()
             val useS = if (s >= e) s else 0.0
@@ -772,15 +846,16 @@ class MainActivity : AppCompatActivity() {
                     label = if (useS > useE) "OBD Auto Trip" else "Auto Trip",
                     socStartPercent = useS,
                     socEndPercent = useE,
-                    distanceKm = finished.distanceKm,
+                    distanceKm = remainingKm,
                     batteryCapacityKwh = prefs.batteryCapacityKwh,
                     tariffId = prefs.selectedTariffId,
                     bahtPerKwh = prefs.getCurrentTariffRate()
                 )
             )
+            lastCheckpointDistKm = finished.distanceKm
             refreshHeroEfficiency()
             val socInfo = if (startSoc != null && endSoc != null) " · SOC $startSoc% → $endSoc%" else ""
-            CrashLogger.info(this, "Auto trip saved: ${String.format(Locale.US, "%.2f", finished.distanceKm)} km ($timeStr)$socInfo")
+            CrashLogger.info(this, "Auto trip saved: ${String.format(Locale.US, "%.2f", remainingKm)} km ($timeStr)$socInfo")
             return if (startSoc != null && endSoc != null) {
                 "✓ บันทึกทริปอัตโนมัติแล้ว (SOC $startSoc% → $endSoc%)"
             } else {
